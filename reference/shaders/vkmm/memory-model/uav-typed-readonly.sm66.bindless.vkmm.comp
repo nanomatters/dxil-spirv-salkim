@@ -81,8 +81,8 @@ OpDecorate %19 BuiltIn GlobalInvocationId
 %20 = OpTypePointer Input %5
 %22 = OpConstant %5 0
 %24 = OpTypePointer UniformConstant %9
-%27 = OpTypePointer UniformConstant %13
-%29 = OpConstant %5 1
+%27 = OpConstant %5 1
+%28 = OpTypePointer UniformConstant %13
 %31 = OpTypeVector %5 4
 %3 = OpFunction %1 None %2
 %4 = OpLabel
@@ -92,11 +92,11 @@ OpBranch %36
 %23 = OpLoad %5 %21
 %25 = OpAccessChain %24 %12 %22
 %26 = OpLoad %9 %25
-%28 = OpAccessChain %27 %16 %29
-%30 = OpLoad %13 %28
+%29 = OpAccessChain %28 %16 %27
+%30 = OpLoad %13 %29
 %32 = OpImageRead %31 %30 %23 NonPrivateTexel
 %33 = OpCompositeExtract %5 %32 0
-%34 = OpIAdd %5 %33 %29
+%34 = OpIAdd %5 %33 %27
 %35 = OpCompositeConstruct %31 %34 %34 %34 %34
 OpImageWrite %26 %23 %35 NonPrivateTexel
 OpReturn

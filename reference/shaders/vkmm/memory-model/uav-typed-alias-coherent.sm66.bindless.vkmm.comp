@@ -121,15 +121,15 @@ OpDecorate %32 BuiltIn LocalInvocationIndex
 %22 = OpTypeRuntimeArray %21
 %23 = OpTypePointer Uniform %22
 %24 = OpVariable %23 Uniform
-%25 = OpTypePointer Uniform %21
-%27 = OpTypePointer PushConstant %5
-%29 = OpConstant %5 5
+%25 = OpTypePointer PushConstant %5
+%27 = OpConstant %5 5
+%29 = OpTypePointer Uniform %21
 %31 = OpTypePointer Input %5
 %32 = OpVariable %31 Input
-%34 = OpTypePointer UniformConstant %9
-%36 = OpConstant %5 0
-%38 = OpTypePointer UniformConstant %13
-%40 = OpConstant %5 1
+%34 = OpConstant %5 0
+%35 = OpTypePointer UniformConstant %9
+%38 = OpConstant %5 1
+%39 = OpTypePointer UniformConstant %13
 %42 = OpTypeVector %5 4
 %44 = OpConstant %5 2
 %45 = OpTypePointer Uniform %18
@@ -141,38 +141,38 @@ OpDecorate %32 BuiltIn LocalInvocationIndex
 %4 = OpLabel
 OpBranch %69
 %69 = OpLabel
-%28 = OpAccessChain %27 %8 %29
-%30 = OpLoad %5 %28
-%26 = OpAccessChain %25 %24 %30
+%26 = OpAccessChain %25 %8 %27
+%28 = OpLoad %5 %26
+%30 = OpAccessChain %29 %24 %28
 %33 = OpLoad %5 %32
-%35 = OpAccessChain %34 %12 %36
-%37 = OpLoad %9 %35
-%39 = OpAccessChain %38 %16 %40
-%41 = OpLoad %13 %39
+%36 = OpAccessChain %35 %12 %34
+%37 = OpLoad %9 %36
+%40 = OpAccessChain %39 %16 %38
+%41 = OpLoad %13 %40
 %43 = OpCompositeConstruct %42 %33 %33 %33 %33
 OpImageWrite %37 %33 %43 MakeTexelAvailable|NonPrivateTexel %44
-%46 = OpAccessChain %45 %26 %36 %36
+%46 = OpAccessChain %45 %30 %34 %34
 %47 = OpLoad %18 %46
 %48 = OpBitcast %42 %47
 %49 = OpCompositeExtract %5 %48 0
-%51 = OpIEqual %50 %49 %36
+%51 = OpIEqual %50 %49 %34
 OpSelectionMerge %74 None
 OpBranchConditional %51 %74 %70
 %70 = OpLabel
 OpBranch %71
 %71 = OpLabel
-%52 = OpPhi %5 %36 %70 %53 %72
+%52 = OpPhi %5 %34 %70 %53 %72
 OpControlBarrier %44 %44 %54
-%55 = OpIAdd %5 %33 %40
+%55 = OpIAdd %5 %33 %38
 %56 = OpBitwiseAnd %5 %55 %57
 %58 = OpImageRead %42 %41 %56 MakeTexelVisible|NonPrivateTexel %44
 %59 = OpCompositeExtract %5 %58 0
 OpControlBarrier %44 %44 %54
-%60 = OpIAdd %5 %59 %40
+%60 = OpIAdd %5 %59 %38
 %61 = OpCompositeConstruct %42 %60 %60 %60 %60
 OpImageWrite %37 %33 %61 MakeTexelAvailable|NonPrivateTexel %44
-%53 = OpIAdd %5 %52 %40
-%62 = OpAccessChain %45 %26 %36 %36
+%53 = OpIAdd %5 %52 %38
+%62 = OpAccessChain %45 %30 %34 %34
 %63 = OpLoad %18 %62
 %64 = OpBitcast %42 %63
 %65 = OpCompositeExtract %5 %64 0

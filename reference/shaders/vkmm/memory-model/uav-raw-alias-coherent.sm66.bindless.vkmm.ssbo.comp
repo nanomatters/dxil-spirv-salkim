@@ -118,14 +118,14 @@ OpDecorate %29 BuiltIn LocalInvocationIndex
 %19 = OpTypeRuntimeArray %18
 %20 = OpTypePointer Uniform %19
 %21 = OpVariable %20 Uniform
-%22 = OpTypePointer Uniform %18
-%24 = OpTypePointer PushConstant %5
-%26 = OpConstant %5 5
+%22 = OpTypePointer PushConstant %5
+%24 = OpConstant %5 5
+%26 = OpTypePointer Uniform %18
 %28 = OpTypePointer Input %5
 %29 = OpVariable %28 Input
-%31 = OpTypePointer StorageBuffer %10
-%33 = OpConstant %5 0
-%35 = OpConstant %5 1
+%31 = OpConstant %5 0
+%32 = OpTypePointer StorageBuffer %10
+%34 = OpConstant %5 1
 %36 = OpTypePointer StorageBuffer %5
 %38 = OpConstant %5 2
 %39 = OpTypePointer Uniform %15
@@ -138,36 +138,36 @@ OpDecorate %29 BuiltIn LocalInvocationIndex
 %4 = OpLabel
 OpBranch %64
 %64 = OpLabel
-%25 = OpAccessChain %24 %8 %26
-%27 = OpLoad %5 %25
-%23 = OpAccessChain %22 %21 %27
+%23 = OpAccessChain %22 %8 %24
+%25 = OpLoad %5 %23
+%27 = OpAccessChain %26 %21 %25
 %30 = OpLoad %5 %29
-%32 = OpAccessChain %31 %13 %33
-%34 = OpAccessChain %31 %13 %35
-%37 = OpAccessChain %36 %32 %33 %30
+%33 = OpAccessChain %32 %13 %31
+%35 = OpAccessChain %32 %13 %34
+%37 = OpAccessChain %36 %33 %31 %30
 OpStore %37 %30 MakePointerAvailable|NonPrivatePointer %38
-%40 = OpAccessChain %39 %23 %33 %33
+%40 = OpAccessChain %39 %27 %31 %31
 %41 = OpLoad %15 %40
 %43 = OpBitcast %42 %41
 %44 = OpCompositeExtract %5 %43 0
-%46 = OpIEqual %45 %44 %33
+%46 = OpIEqual %45 %44 %31
 OpSelectionMerge %69 None
 OpBranchConditional %46 %69 %65
 %65 = OpLabel
 OpBranch %66
 %66 = OpLabel
-%47 = OpPhi %5 %33 %65 %48 %67
+%47 = OpPhi %5 %31 %65 %48 %67
 OpControlBarrier %38 %38 %49
-%50 = OpIAdd %5 %30 %35
+%50 = OpIAdd %5 %30 %34
 %51 = OpBitwiseAnd %5 %50 %52
-%53 = OpAccessChain %36 %34 %33 %51
+%53 = OpAccessChain %36 %35 %31 %51
 %54 = OpLoad %5 %53 MakePointerVisible|NonPrivatePointer %38
 OpControlBarrier %38 %38 %49
-%55 = OpIAdd %5 %54 %35
-%56 = OpAccessChain %36 %32 %33 %30
+%55 = OpIAdd %5 %54 %34
+%56 = OpAccessChain %36 %33 %31 %30
 OpStore %56 %55 MakePointerAvailable|NonPrivatePointer %38
-%48 = OpIAdd %5 %47 %35
-%57 = OpAccessChain %39 %23 %33 %33
+%48 = OpIAdd %5 %47 %34
+%57 = OpAccessChain %39 %27 %31 %31
 %58 = OpLoad %15 %57
 %59 = OpBitcast %42 %58
 %60 = OpCompositeExtract %5 %59 0
