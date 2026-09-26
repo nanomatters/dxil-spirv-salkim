@@ -288,7 +288,8 @@ enum class Option : uint32_t
 	FloatControls2 = 54,
 	ShaderAbort = 55,
 	ConservativeSSBOVectorization = 56,
-	// 57 is removed.
+	RemovedLegacyStructurizer = 57,
+	ShaderFma = 0x10000,
 	CooperativeMatrixMaintenance1Support = 58,
 	Count
 };
@@ -974,6 +975,18 @@ struct OptionCooperativeMatrixMaintenance1Support : OptionBase
 	bool conversions = false;
 	bool per_element_operations = false;
 	bool get_coordinate = false;
+};
+
+struct OptionShaderFma : OptionBase
+{
+	OptionShaderFma()
+		: OptionBase(Option::ShaderFma)
+	{
+	}
+
+	bool supported_float16 = false;
+	bool supported_float32 = false;
+	bool supported_float64 = false;
 };
 
 struct DescriptorTableEntry

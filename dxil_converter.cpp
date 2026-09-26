@@ -10200,6 +10200,15 @@ void Converter::Impl::set_option(const OptionBase &cap)
 		break;
 	}
 
+	case Option::ShaderFma:
+	{
+		auto &c = static_cast<const OptionShaderFma &>(cap);
+		options.supports_fma_float16 = c.supported_float16;
+		options.supports_fma_float32 = c.supported_float32;
+		options.supports_fma_float64 = c.supported_float64;
+		break;
+	}
+
 	default:
 		break;
 	}
@@ -10255,7 +10264,7 @@ void Converter::add_option(const OptionBase &cap)
 
 bool Converter::recognizes_option(Option cap)
 {
-	return unsigned(cap) < unsigned(Option::Count);
+	return cap == Option::ShaderFma || (cap != Option::RemovedLegacyStructurizer && unsigned(cap) < unsigned(Option::Count));
 }
 
 void Converter::set_entry_point(const char *entry)
