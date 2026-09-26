@@ -256,7 +256,7 @@ bool emit_wave_ballot_instruction(Converter::Impl &impl, const llvm::CallInst *i
 }
 
 static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, const llvm::Value *value,
-                                                       uint32_t depth,
+                                                       unsigned &budget,
                                                        UnorderedSet<const llvm::Value *> &memoized_uniform,
                                                        UnorderedSet<const llvm::Value *> &visited)
 {
@@ -267,27 +267,28 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 	// not be wave uniform. We might end up promoting an undef value to not undef, but that is fine, since undef is ...
 	// well, undef.
 
+	// Bound total visits as well as recursion depth, even for wide expression graphs.
+	if (!budget)
+		return false;
+	budget--;
+
 	if (visited.count(value))
 		return memoized_uniform.count(value) != 0;
-
-	depth++;
-	if (depth > 64)
-		return false;
 
 	auto *orig_value = value;
 	visited.insert(value);
 
 	if (const auto *unary = llvm::dyn_cast<llvm::UnaryOperator>(value))
 	{
-		bool ret = value_is_statically_wave_uniform_recursive(impl, unary->getOperand(0), depth, memoized_uniform, visited);
+		bool ret = value_is_statically_wave_uniform_recursive(impl, unary->getOperand(0), budget, memoized_uniform, visited);
 		if (ret)
 			memoized_uniform.insert(value);
 		return ret;
 	}
 	else if (const auto *binary = llvm::dyn_cast<llvm::BinaryOperator>(value))
 	{
-		bool ret = value_is_statically_wave_uniform_recursive(impl, binary->getOperand(0), depth, memoized_uniform, visited) &&
-		           value_is_statically_wave_uniform_recursive(impl, binary->getOperand(1), depth, memoized_uniform, visited);
+		bool ret = value_is_statically_wave_uniform_recursive(impl, binary->getOperand(0), budget, memoized_uniform, visited) &&
+		           value_is_statically_wave_uniform_recursive(impl, binary->getOperand(1), budget, memoized_uniform, visited);
 		if (ret)
 			memoized_uniform.insert(value);
 		return ret;
@@ -345,7 +346,7 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 	    value_is_dx_op_instrinsic(value, DXIL::Op::CBufferLoad))
 	{
 		auto *call_op = llvm::cast<llvm::CallInst>(value);
-		bool ret = value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(2), depth, memoized_uniform, visited) &&
+		bool ret = value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(2), budget, memoized_uniform, visited) &&
 		           resource_handle_is_uniform_readonly_descriptor(impl, call_op->getOperand(1));
 		if (ret)
 			accept_visit(value);
@@ -357,8 +358,8 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 		auto *call_op = llvm::cast<llvm::CallInst>(value);
 
 		// For byte-address-buffers, arg 3 will be undef and treated as wave uniform (it's a constant).
-		bool ret = value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(2), depth, memoized_uniform, visited) &&
-		           value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(3), depth, memoized_uniform, visited) &&
+		bool ret = value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(2), budget, memoized_uniform, visited) &&
+		           value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(3), budget, memoized_uniform, visited) &&
 		           resource_handle_is_uniform_readonly_descriptor(impl, call_op->getOperand(1));
 		if (ret)
 			accept_visit(value);
@@ -371,7 +372,8 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 bool value_is_statically_wave_uniform(Converter::Impl &impl, const llvm::Value *value)
 {
 	UnorderedSet<const llvm::Value *> memoized_uniform, visited;
-	return value_is_statically_wave_uniform_recursive(impl, value, 0, memoized_uniform, visited);
+	unsigned budget = 64;
+	return value_is_statically_wave_uniform_recursive(impl, value, budget, memoized_uniform, visited);
 }
 
 static bool value_depends_on_dxil_op(
