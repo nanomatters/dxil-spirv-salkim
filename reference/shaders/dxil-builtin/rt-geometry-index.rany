@@ -17,7 +17,7 @@ hitAttributeEXT _11 hit;
 
 void main()
 {
-    payload._m0 = gl_BuiltIn_5352;
+    payload._m0 = gl_GeometryIndexEXT;
 }
 
 

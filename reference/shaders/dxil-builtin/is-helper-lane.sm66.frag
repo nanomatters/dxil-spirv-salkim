@@ -33,12 +33,15 @@ void main()
     else
     {
         bool _30 = helperInvocationEXT();
+        float _28 = subgroupExclusiveAdd(_30 ? 0.0 : TEXCOORD.x);
         bool _34 = helperInvocationEXT();
+        float _33 = subgroupExclusiveAdd(_34 ? 0.0 : TEXCOORD.y);
         bool _37 = helperInvocationEXT();
+        float _36 = subgroupExclusiveAdd(_37 ? 0.0 : (TEXCOORD.x * TEXCOORD.x));
         bool _40 = helperInvocationEXT();
-        _42 = subgroupExclusiveAdd(_30 ? 0.0 : TEXCOORD.x);
-        _43 = subgroupExclusiveAdd(_34 ? 0.0 : TEXCOORD.y);
-        _44 = subgroupExclusiveAdd(_37 ? 0.0 : (TEXCOORD.x * TEXCOORD.x));
+        _42 = _28;
+        _43 = _33;
+        _44 = _36;
         _45 = subgroupExclusiveAdd(_40 ? 0.0 : (TEXCOORD.y * TEXCOORD.y));
     }
     SV_Target.x = _42;
