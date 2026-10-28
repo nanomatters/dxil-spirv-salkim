@@ -10,7 +10,10 @@ layout(location = 0) flat in uvec3 INDEX;
 uint WaveReadFirstLane(uint _28, bool _29)
 {
     uvec4 _34 = subgroupBallot(!_29);
-    return (subgroupBallotBitCount(_34) != 0u) ? subgroupShuffle(_28, subgroupBallotFindLSB(_34)) : 0u;
+    uint _36 = subgroupBallotFindLSB(_34);
+    uint _37 = subgroupShuffle(_28, _36);
+    uint _38 = subgroupBallotBitCount(_34);
+    return (_38 != 0u) ? _37 : 0u;
 }
 
 uint ByteAddressMask(uint index, uint stride)

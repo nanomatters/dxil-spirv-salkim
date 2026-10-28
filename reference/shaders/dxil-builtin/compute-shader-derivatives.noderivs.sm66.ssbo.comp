@@ -72,10 +72,14 @@ void main()
     _25._m0[gl_GlobalInvocationID.x] = floatBitsToUint(uintBitsToFloat(_25._m0[gl_GlobalInvocationID.x]) + (subgroupQuadBroadcast(_44, 2u) - subgroupQuadBroadcast(_44, 0u)));
     groupMemoryBarrier();
     barrier();
-    float _363 = subgroupQuadSwapHorizontal(_44) - _44;
-    _25._m0[gl_GlobalInvocationID.x] = floatBitsToUint(uintBitsToFloat(_25._m0[gl_GlobalInvocationID.x]) + (((gl_SubgroupInvocationID & 1u) != 0u) ? subgroupQuadSwapHorizontal(_363) : _363));
-    float _378 = subgroupQuadSwapVertical(_44) - _44;
-    _25._m0[gl_GlobalInvocationID.x] = floatBitsToUint(uintBitsToFloat(_25._m0[gl_GlobalInvocationID.x]) + (((gl_SubgroupInvocationID & 2u) != 0u) ? subgroupQuadSwapVertical(_378) : _378));
+    float _362 = subgroupQuadSwapHorizontal(_44);
+    float _363 = _362 - _44;
+    float _364 = subgroupQuadSwapHorizontal(_363);
+    _25._m0[gl_GlobalInvocationID.x] = floatBitsToUint(uintBitsToFloat(_25._m0[gl_GlobalInvocationID.x]) + (((gl_SubgroupInvocationID & 1u) != 0u) ? _364 : _363));
+    float _377 = subgroupQuadSwapVertical(_44);
+    float _378 = _377 - _44;
+    float _379 = subgroupQuadSwapVertical(_378);
+    _25._m0[gl_GlobalInvocationID.x] = floatBitsToUint(uintBitsToFloat(_25._m0[gl_GlobalInvocationID.x]) + (((gl_SubgroupInvocationID & 2u) != 0u) ? _379 : _378));
     groupMemoryBarrier();
     barrier();
     vec2 _392 = vec2(_38, _40);

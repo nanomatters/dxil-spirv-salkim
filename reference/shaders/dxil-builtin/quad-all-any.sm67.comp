@@ -7,18 +7,27 @@ layout(set = 0, binding = 1, r32ui) uniform writeonly uimageBuffer _9;
 
 bool QuadAny(bool _24)
 {
-    return ((subgroupQuadBroadcast(_24, 0u) || subgroupQuadBroadcast(_24, 1u)) || subgroupQuadBroadcast(_24, 2u)) || subgroupQuadBroadcast(_24, 3u);
+    bool _27 = subgroupQuadBroadcast(_24, 0u);
+    bool _29 = subgroupQuadBroadcast(_24, 1u);
+    bool _31 = subgroupQuadBroadcast(_24, 2u);
+    bool _33 = subgroupQuadBroadcast(_24, 3u);
+    return ((_27 || _29) || _31) || _33;
 }
 
 bool QuadAll(bool _42)
 {
-    return ((subgroupQuadBroadcast(_42, 0u) && subgroupQuadBroadcast(_42, 1u)) && subgroupQuadBroadcast(_42, 2u)) && subgroupQuadBroadcast(_42, 3u);
+    bool _45 = subgroupQuadBroadcast(_42, 0u);
+    bool _46 = subgroupQuadBroadcast(_42, 1u);
+    bool _47 = subgroupQuadBroadcast(_42, 2u);
+    bool _48 = subgroupQuadBroadcast(_42, 3u);
+    return ((_45 && _46) && _47) && _48;
 }
 
 void main()
 {
+    uvec4 _39 = imageLoad(_8, int(gl_GlobalInvocationID.x));
     imageStore(_9, int(gl_GlobalInvocationID.x * 2u), uvec4(uint(QuadAny(imageLoad(_8, int(gl_GlobalInvocationID.x)).x != 0u))));
-    imageStore(_9, int((gl_GlobalInvocationID.x * 2u) + 1u), uvec4(uint(QuadAll(imageLoad(_8, int(gl_GlobalInvocationID.x)).x != 0u))));
+    imageStore(_9, int((gl_GlobalInvocationID.x * 2u) + 1u), uvec4(uint(QuadAll(_39.x != 0u))));
 }
 
 

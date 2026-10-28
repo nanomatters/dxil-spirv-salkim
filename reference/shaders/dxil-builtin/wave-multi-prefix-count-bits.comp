@@ -14,8 +14,10 @@ uint WaveMultiPrefixCountBits(bool _52, uvec4 _53)
     uint _67;
     for (;;)
     {
-        bool _64 = all(equal(_61, subgroupBroadcastFirst(_61)));
-        _67 = subgroupBallotExclusiveBitCount(subgroupBallot(_64 && _52));
+        uvec4 _62 = subgroupBroadcastFirst(_61);
+        bool _64 = all(equal(_61, _62));
+        uvec4 _66 = subgroupBallot(_64 && _52);
+        _67 = subgroupBallotExclusiveBitCount(_66);
         if (_64)
         {
             break;

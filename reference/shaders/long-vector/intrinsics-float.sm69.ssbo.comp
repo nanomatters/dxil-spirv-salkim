@@ -35,7 +35,11 @@ spirv_instruction(set = "GLSL.std.450", id = 81) vec4 spvNClamp(vec4, vec4, vec4
 
 bool QuadAny(bool _49)
 {
-    return ((subgroupQuadBroadcast(_49, 0u) || subgroupQuadBroadcast(_49, 1u)) || subgroupQuadBroadcast(_49, 2u)) || subgroupQuadBroadcast(_49, 3u);
+    bool _52 = subgroupQuadBroadcast(_49, 0u);
+    bool _53 = subgroupQuadBroadcast(_49, 1u);
+    bool _54 = subgroupQuadBroadcast(_49, 2u);
+    bool _55 = subgroupQuadBroadcast(_49, 3u);
+    return ((_52 || _53) || _54) || _55;
 }
 
 void main()
