@@ -1,4 +1,6 @@
-/* Copyright (c) 2019-2022 Hans-Kristian Arntzen for Valve Corporation
+/* Salkim modifications by Erhan Bilgili on 2026-11-03.
+ *
+ * Copyright (c) 2019-2022 Hans-Kristian Arntzen for Valve Corporation
  *
  * SPDX-License-Identifier: MIT
  *
