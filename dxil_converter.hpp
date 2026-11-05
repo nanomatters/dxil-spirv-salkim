@@ -291,6 +291,7 @@ enum class Option : uint32_t
 	RemovedLegacyStructurizer = 57,
 	ShaderFma = 0x10000,
 	CooperativeMatrixMaintenance1Support = 58,
+	RayTracingLinearSweptSpheres = 59,
 	Count
 };
 
@@ -987,6 +988,16 @@ struct OptionShaderFma : OptionBase
 	bool supported_float16 = false;
 	bool supported_float32 = false;
 	bool supported_float64 = false;
+};
+
+struct OptionRayTracingLinearSweptSpheres : OptionBase
+{
+	OptionRayTracingLinearSweptSpheres()
+		: OptionBase(Option::RayTracingLinearSweptSpheres)
+	{
+	}
+
+	bool supported = false;
 };
 
 struct DescriptorTableEntry
