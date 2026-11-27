@@ -1,0 +1,124 @@
+#version 460
+
+struct _13
+{
+    float _m0;
+    float _m1;
+};
+
+struct _31
+{
+    float _m0;
+    float _m1;
+    float _m2;
+    float _m3;
+    float _m4;
+    float _m5;
+    float _m6;
+    float _m7;
+    float _m8;
+    float _m9;
+    float _m10;
+    float _m11;
+    float _m12;
+    float _m13;
+    float _m14;
+    float _m15;
+    float _m16;
+    float _m17;
+    float _m18;
+    float _m19;
+    float _m20;
+    float _m21;
+    float _m22;
+    float _m23;
+    float _m24;
+    float _m25;
+    float _m26;
+    float _m27;
+    float _m28;
+    float _m29;
+    float _m30;
+    float _m31;
+    float _m32;
+    float _m33;
+};
+
+layout(location = 0) in float F;
+layout(location = 0) out vec2 SV_Target;
+_13 _29[4] = _13[](_13(1.0, 2.0), _13(3.0, 4.0), _13(5.0, 6.0), _13(7.0, 8.0));
+
+void main()
+{
+    _31 _32 = _31(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    _32._m32 = F;
+    precise float _36 = _32._m32 + _32._m0;
+    SV_Target.x = _36;
+}
+
+
+#if 0
+// SPIR-V disassembly
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 41
+; Schema: 0
+OpCapability Shader
+OpCapability VulkanMemoryModel
+OpMemoryModel Logical Vulkan
+OpEntryPoint Fragment %3 "main" %7 %10 %29
+OpExecutionMode %3 OriginUpperLeft
+OpName %3 "main"
+OpName %7 "F"
+OpName %10 "SV_Target"
+OpName %13 ""
+OpName %31 ""
+OpDecorate %7 Location 0
+OpDecorate %10 Location 0
+OpDecorate %36 NoContraction
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeFloat 32
+%6 = OpTypePointer Input %5
+%7 = OpVariable %6 Input
+%8 = OpTypeVector %5 2
+%9 = OpTypePointer Output %8
+%10 = OpVariable %9 Output
+%11 = OpTypeInt 32 0
+%12 = OpConstant %11 4
+%13 = OpTypeStruct %5 %5
+%14 = OpTypeArray %13 %12
+%15 = OpConstant %5 1
+%16 = OpConstant %5 2
+%17 = OpConstantComposite %13 %15 %16
+%18 = OpConstant %5 3
+%19 = OpConstant %5 4
+%20 = OpConstantComposite %13 %18 %19
+%21 = OpConstant %5 5
+%22 = OpConstant %5 6
+%23 = OpConstantComposite %13 %21 %22
+%24 = OpConstant %5 7
+%25 = OpConstant %5 8
+%26 = OpConstantComposite %13 %24 %25
+%27 = OpConstantComposite %14 %17 %20 %23 %26
+%28 = OpTypePointer Private %14
+%29 = OpVariable %28 Private %27
+%31 = OpTypeStruct %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5 %5
+%33 = OpConstantNull %31
+%37 = OpTypePointer Output %5
+%39 = OpConstant %11 0
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+OpBranch %40
+%40 = OpLabel
+%30 = OpLoad %5 %7
+%32 = OpCompositeInsert %31 %30 %33 32
+%34 = OpCompositeExtract %5 %32 32
+%35 = OpCompositeExtract %5 %32 0
+%36 = OpFAdd %5 %34 %35
+%38 = OpAccessChain %37 %10 %39
+OpStore %38 %36
+OpReturn
+OpFunctionEnd
+#endif
