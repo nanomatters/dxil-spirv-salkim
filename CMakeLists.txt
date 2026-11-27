@@ -101,6 +101,7 @@ target_compile_options(dxil-converter PRIVATE ${DXIL_SPV_CXX_FLAGS})
 target_link_libraries(dxil-converter PRIVATE dxil-debug external::llvm dxil-utils)
 
 target_link_libraries(dxil-converter PUBLIC spirv-module)
+target_link_libraries(spirv-module PRIVATE dxil-converter)
 
 add_library(dxil-spirv-c-shared SHARED dxil_spirv_c.h dxil_spirv_c.cpp)
 target_include_directories(dxil-spirv-c-shared
