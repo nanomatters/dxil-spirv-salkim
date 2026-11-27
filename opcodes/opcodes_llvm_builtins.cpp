@@ -2310,6 +2310,11 @@ bool emit_compare_instruction(Converter::Impl &impl, const llvm::CmpInst *instru
 	return true;
 }
 
+static unsigned composite_access_bit(unsigned index)
+{
+	return index < std::numeric_limits<unsigned>::digits ? 1u << index : 0u;
+}
+
 bool emit_extract_value_instruction(Converter::Impl &impl, const llvm::ExtractValueInst *instruction)
 {
 	if (emit_ags_extract_value(impl, instruction))
@@ -2319,7 +2324,7 @@ bool emit_extract_value_instruction(Converter::Impl &impl, const llvm::ExtractVa
 
 	// If we read a sparse code that doesn't exist. Rewrite it as poison.
 	if (itr != impl.llvm_composite_meta.end() &&
-		((1u << instruction->getIndices()[0]) & itr->second.access_mask_is_undef) != 0)
+		(composite_access_bit(instruction->getIndices()[0]) & itr->second.access_mask_is_undef) != 0)
 	{
 		impl.rewrite_value(instruction, impl.builder().createUndefinedConstant(
 			                   impl.get_type_id(instruction->getType())));
@@ -3007,6 +3012,11 @@ bool analyze_alloca_instruction(Converter::Impl &impl, const llvm::AllocaInst *i
 static void analyze_extractvalue_instruction(
     Converter::Impl &impl, const llvm::Value *aggregate, unsigned index)
 {
+	// Only DXIL intrinsic components need tracking. Ordinary structs may be larger than the mask.
+	unsigned bit = composite_access_bit(index);
+	if (!bit)
+		return;
+
 	auto &meta = impl.llvm_composite_meta[aggregate];
 	bool forward_progress = false;
 	const auto *phi = llvm::dyn_cast<llvm::PHINode>(aggregate);
@@ -3027,9 +3037,9 @@ static void analyze_extractvalue_instruction(
 			forward_progress = true;
 		}
 	}
-	else if ((meta.access_mask & (1u << index)) == 0)
+	else if ((meta.access_mask & bit) == 0)
 	{
-		meta.access_mask |= 1u << index;
+		meta.access_mask |= bit;
 		meta.components = std::max<uint32_t>(index + 1, meta.components);
 		forward_progress = true;
 	}
