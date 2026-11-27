@@ -1,4 +1,4 @@
-/* Salkim modifications by Erhan Bilgili on 2026-11-03.
+/* Salkim modifications by Erhan Bilgili on 2026-11-03 and 2026-11-28.
  *
  * Copyright (c) 2019-2022 Hans-Kristian Arntzen for Valve Corporation
  *
@@ -8391,6 +8391,13 @@ Vector<llvm::BasicBlock *> Converter::Impl::build_function_bb_visit_order_and_re
 
 	for (auto *bb : bbs)
 	{
+		if (invocation_ends.count(bb))
+		{
+			for (auto itr = llvm::succ_begin(bb); itr != llvm::succ_end(bb); ++itr)
+				skip_phi_preds.emplace_back(bb, *itr);
+			continue;
+		}
+
 		auto *term = bb->getTerminator();
 		if (auto *inst = llvm::dyn_cast<llvm::BranchInst>(term))
 		{
@@ -8422,6 +8429,17 @@ static inline String get_function_name(const llvm::Function *func)
 #endif
 }
 
+static bool stage_has_invocation_terminators(spv::ExecutionModel model)
+{
+	return model == spv::ExecutionModelTaskEXT || model == spv::ExecutionModelAnyHitKHR;
+}
+
+Converter::Impl::InstructionIterator Converter::Impl::live_instructions_end(llvm::BasicBlock *bb) const
+{
+	auto itr = invocation_ends.find(bb);
+	return itr != invocation_ends.end() ? itr->second : bb->end();
+}
+
 Vector<llvm::BasicBlock *> Converter::Impl::build_function_bb_visit_order(llvm::Function *func)
 {
 	if (!func || func->empty())
@@ -8443,6 +8461,22 @@ Vector<llvm::BasicBlock *> Converter::Impl::build_function_bb_visit_order(llvm::
 		if (visited.count(bb))
 			return;
 		visited.insert(bb);
+
+		// DXC can keep branching after an intrinsic that ends the invocation.
+		if (stage_has_invocation_terminators(execution_model) && llvm::succ_begin(bb) != llvm::succ_end(bb))
+		{
+			for (auto itr = bb->begin(); itr != bb->end(); ++itr)
+			{
+				if (value_is_dx_op_instrinsic(&*itr, DXIL::Op::DispatchMesh) ||
+				    value_is_dx_op_instrinsic(&*itr, DXIL::Op::AcceptHitAndEndSearch) ||
+				    value_is_dx_op_instrinsic(&*itr, DXIL::Op::IgnoreHit))
+				{
+					++itr;
+					invocation_ends.emplace(bb, itr);
+					return;
+				}
+			}
+		}
 
 		// Check for special case where we optimize to direct branch.
 		auto *term = bb->getTerminator();
@@ -8536,11 +8570,10 @@ void Converter::Impl::gather_function_dependencies(llvm::Function *caller, Vecto
 	// Avoid exponential explosion while traversing.
 	funcs.push_back(caller);
 
-	for (auto &bb : *caller)
-	{
-		for (auto &inst : bb)
+	const auto scan_block = [&](llvm::BasicBlock &bb, InstructionIterator end) {
+		for (auto itr = bb.begin(); itr != end; ++itr)
 		{
-			if (const auto *call_inst = llvm::dyn_cast<llvm::CallInst>(&inst))
+			if (const auto *call_inst = llvm::dyn_cast<llvm::CallInst>(&*itr))
 			{
 				auto *fn = call_inst->getCalledFunction();
 				if (strncmp(fn->getName().data(), "dx.op", 5) != 0 &&
@@ -8550,6 +8583,17 @@ void Converter::Impl::gather_function_dependencies(llvm::Function *caller, Vecto
 				}
 			}
 		}
+	};
+
+	if (stage_has_invocation_terminators(execution_model))
+	{
+		for (auto *bb : build_function_bb_visit_order(caller))
+			scan_block(*bb, live_instructions_end(bb));
+	}
+	else
+	{
+		for (auto &bb : *caller)
+			scan_block(bb, bb.end());
 	}
 
 	// Ensure leaves come before their caller.
@@ -8673,9 +8717,10 @@ CFGNode *Converter::Impl::convert_function(const Vector<llvm::BasicBlock *> &vis
 		}
 
 		// Scan opcodes.
-		for (auto &instruction : *bb)
+		auto end = live_instructions_end(bb);
+		for (auto itr = bb->begin(); itr != end; ++itr)
 		{
-			if (!emit_instruction(node, instruction))
+			if (!emit_instruction(node, *itr))
 			{
 				LOGE("Failed to emit instruction.\n");
 				return {};
@@ -8686,6 +8731,12 @@ CFGNode *Converter::Impl::convert_function(const Vector<llvm::BasicBlock *> &vis
 
 		ags.reset();
 		nvapi.reset();
+
+		if (end != bb->end())
+		{
+			node->ir.terminator.type = Terminator::Type::Unreachable;
+			continue;
+		}
 
 		// We don't know if the block is a loop yet, so just tag every BB.
 		// CFG will propagate the information as necessary.
@@ -9044,11 +9095,13 @@ bool Converter::Impl::analyze_instructions(llvm::Function *func, const Vector<ll
 
 	for (auto *bb : visit_order)
 	{
-		if (options.eliminate_dead_code)
+		auto end = live_instructions_end(bb);
+		if (options.eliminate_dead_code && end == bb->end())
 			mark_used_values(bb->getTerminator());
 
-		for (auto &inst : *bb)
+		for (auto itr = bb->begin(); itr != end; ++itr)
 		{
+			auto &inst = *itr;
 			if (options.eliminate_dead_code)
 				mark_used_values(&inst);
 
@@ -9125,9 +9178,9 @@ bool Converter::Impl::analyze_instructions(llvm::Function *func, const Vector<ll
 
 	for (auto *bb : visit_order)
 	{
-		for (auto &inst : *bb)
+		for (auto itr = bb->begin(), end = live_instructions_end(bb); itr != end; ++itr)
 		{
-			if (auto *call_inst = llvm::dyn_cast<llvm::CallInst>(&inst))
+			if (auto *call_inst = llvm::dyn_cast<llvm::CallInst>(&*itr))
 			{
 				auto *called_function = call_inst->getCalledFunction();
 				if (strncmp(called_function->getName().data(), "dx.op", 5) == 0)
