@@ -1,4 +1,6 @@
-/* Copyright (c) 2019-2022 Hans-Kristian Arntzen for Valve Corporation
+/* Salkim modifications by Erhan Bilgili on 2026-11-28.
+ *
+ * Copyright (c) 2019-2022 Hans-Kristian Arntzen for Valve Corporation
  *
  * SPDX-License-Identifier: MIT
  *
@@ -50,6 +52,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <utility>
 
 namespace dxil_spv
 {
@@ -259,6 +262,10 @@ struct Converter::Impl
 	UnorderedMap<spv::Id, spv::Id> phi_incoming_rewrite;
 
 	Vector<std::pair<llvm::BasicBlock *, llvm::BasicBlock *>> skip_phi_preds;
+
+	using InstructionIterator = decltype(std::declval<llvm::BasicBlock &>().begin());
+	UnorderedMap<llvm::BasicBlock *, InstructionIterator> invocation_ends;
+	InstructionIterator live_instructions_end(llvm::BasicBlock *bb) const;
 
 	ConvertedFunction convert_entry_point();
 	ConvertedFunction::Function create_rov_main_wrapper(CFGNodePool &pool);

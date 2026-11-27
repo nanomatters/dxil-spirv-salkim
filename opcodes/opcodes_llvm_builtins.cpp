@@ -2360,14 +2360,6 @@ bool emit_extract_value_instruction(Converter::Impl &impl, const llvm::ExtractVa
 
 bool emit_insert_value_instruction(Converter::Impl &impl, const llvm::InsertValueInst *instruction)
 {
-	// Composite return values of dx.op calls may be emitted as something other than a struct,
-	// so a struct insert into them cannot be expressed as OpCompositeInsert.
-	if (impl.llvm_composite_meta.count(instruction->getAggregateOperand()))
-	{
-		LOGE("insertvalue into a dx.op composite return value is not supported.\n");
-		return false;
-	}
-
 	Operation *op = impl.allocate(spv::OpCompositeInsert, instruction);
 	op->add_id(impl.get_id_for_value(instruction->getInsertedValueOperand()));
 	op->add_id(impl.get_id_for_value(instruction->getAggregateOperand()));

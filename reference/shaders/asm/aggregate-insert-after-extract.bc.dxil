@@ -1,0 +1,113 @@
+#version 460
+
+struct _13
+{
+    float _m0;
+    float _m1;
+};
+
+layout(location = 0) in float F;
+layout(location = 0) out vec2 SV_Target;
+_13 _29[4] = _13[](_13(1.0, 2.0), _13(3.0, 4.0), _13(5.0, 6.0), _13(7.0, 8.0));
+
+void main()
+{
+    _13 _37;
+    if (F > 0.0)
+    {
+        _13 _36 = _13(0.0, 0.0);
+        _36._m0 = F;
+        _37 = _36;
+    }
+    else
+    {
+        _13 _34 = _13(0.0, 0.0);
+        _34._m1 = F;
+        _37 = _34;
+    }
+    precise float _39 = _37._m0 + F;
+    _13 _40 = _37;
+    _40._m1 = _39;
+    SV_Target.x = _40._m1;
+}
+
+
+#if 0
+// SPIR-V disassembly
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 52
+; Schema: 0
+OpCapability Shader
+OpCapability VulkanMemoryModel
+OpMemoryModel Logical Vulkan
+OpEntryPoint Fragment %3 "main" %7 %10 %29
+OpExecutionMode %3 OriginUpperLeft
+OpName %3 "main"
+OpName %7 "F"
+OpName %10 "SV_Target"
+OpName %13 ""
+OpDecorate %7 Location 0
+OpDecorate %10 Location 0
+OpDecorate %39 NoContraction
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeFloat 32
+%6 = OpTypePointer Input %5
+%7 = OpVariable %6 Input
+%8 = OpTypeVector %5 2
+%9 = OpTypePointer Output %8
+%10 = OpVariable %9 Output
+%11 = OpTypeInt 32 0
+%12 = OpConstant %11 4
+%13 = OpTypeStruct %5 %5
+%14 = OpTypeArray %13 %12
+%15 = OpConstant %5 1
+%16 = OpConstant %5 2
+%17 = OpConstantComposite %13 %15 %16
+%18 = OpConstant %5 3
+%19 = OpConstant %5 4
+%20 = OpConstantComposite %13 %18 %19
+%21 = OpConstant %5 5
+%22 = OpConstant %5 6
+%23 = OpConstantComposite %13 %21 %22
+%24 = OpConstant %5 7
+%25 = OpConstant %5 8
+%26 = OpConstantComposite %13 %24 %25
+%27 = OpConstantComposite %14 %17 %20 %23 %26
+%28 = OpTypePointer Private %14
+%29 = OpVariable %28 Private %27
+%31 = OpTypeBool
+%33 = OpConstant %5 0
+%35 = OpConstantNull %13
+%42 = OpTypePointer Output %5
+%44 = OpConstant %11 0
+%45 = OpTypePointer Function %13
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+OpBranch %47
+%47 = OpLabel
+%30 = OpLoad %5 %7
+%32 = OpFOrdGreaterThan %31 %30 %33
+OpSelectionMerge %50 None
+OpBranchConditional %32 %49 %48
+%48 = OpLabel
+%34 = OpCompositeInsert %13 %30 %35 1
+OpBranch %50
+%49 = OpLabel
+%36 = OpCompositeInsert %13 %30 %35 0
+OpBranch %50
+%50 = OpLabel
+%37 = OpPhi %13 %36 %49 %34 %48
+OpBranch %51
+%51 = OpLabel
+%38 = OpCompositeExtract %5 %37 0
+%39 = OpFAdd %5 %38 %30
+%40 = OpCompositeInsert %13 %39 %37 1
+%41 = OpCompositeExtract %5 %40 1
+%43 = OpAccessChain %42 %10 %44
+OpStore %43 %41
+OpReturn
+OpFunctionEnd
+#endif

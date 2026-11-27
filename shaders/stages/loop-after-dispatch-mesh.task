@@ -1,0 +1,22 @@
+struct Payload
+{
+	uint group;
+};
+
+groupshared Payload payload;
+RWByteAddressBuffer sink : register(u0);
+
+[numthreads(1, 1, 1)]
+void main(uint3 group : SV_GroupID)
+{
+	payload.group = group.x;
+	DispatchMesh(1, 1, 1, payload);
+
+	uint i = 0;
+	[loop]
+	do
+	{
+		sink.Store(i * 4, i);
+		++i;
+	} while (i < (group.x & 3));
+}

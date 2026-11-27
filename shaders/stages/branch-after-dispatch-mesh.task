@@ -1,0 +1,23 @@
+struct Payload
+{
+	uint group;
+};
+
+groupshared Payload payload;
+RWByteAddressBuffer sink : register(u0);
+
+[noinline]
+void write_lane(uint offset)
+{
+	sink.Store(offset, WaveGetLaneIndex());
+}
+
+[numthreads(1, 1, 1)]
+void main(uint3 group : SV_GroupID)
+{
+	payload.group = group.x;
+	DispatchMesh(1, 1, 1, payload);
+
+	if (group.x & 1)
+		write_lane(group.x);
+}

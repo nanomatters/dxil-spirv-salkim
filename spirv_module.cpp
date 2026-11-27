@@ -3443,7 +3443,9 @@ bool SPIRVModule::Impl::finalize_spirv(Vector<uint32_t> &spirv)
 {
 	spirv.clear();
 
-	mark_error = false;
+	if (mark_error)
+		return false;
+
 	builder.dump(spirv);
 	if (spirv.size() >= 2)
 	{
@@ -3458,7 +3460,7 @@ bool SPIRVModule::Impl::finalize_spirv(Vector<uint32_t> &spirv)
 			spirv[1] = spirv_requires_14() ? Version_1_4 : Version_1_3;
 		}
 	}
-	return !mark_error;
+	return true;
 }
 
 void SPIRVModule::Impl::register_block(CFGNode *node)
@@ -3809,7 +3811,17 @@ void SPIRVModule::Impl::emit_basic_block(CFGNode *node)
 		}
 		else if (op->op != spv::OpNop)
 		{
-			if (op->op == spv::OpDemoteToHelperInvocation || op->op == spv::OpIsHelperInvocationEXT)
+			if (op->op == spv::OpCompositeInsert)
+			{
+				// A dx.op struct result may have been lowered to a vector or scalar.
+				auto *aggregate = builder.getInstruction(op->argument(1));
+				if (!aggregate || aggregate->getTypeId() != op->type_id)
+				{
+					LOGE("Cannot insert into an aggregate whose type changed during conversion.\n");
+					mark_error = true;
+				}
+			}
+			else if (op->op == spv::OpDemoteToHelperInvocation || op->op == spv::OpIsHelperInvocationEXT)
 			{
 				builder.addExtension("SPV_EXT_demote_to_helper_invocation");
 				builder.addCapability(spv::CapabilityDemoteToHelperInvocation);
