@@ -7450,10 +7450,40 @@ static void emit_opacity_micromap_extension(Converter::Impl &impl)
 	impl.spirv_module.get_builder().addExtension("SPV_KHR_opacity_micromap");
 }
 
-static void emit_opacity_micromap_flags_capability(Converter::Impl &impl)
+spv::Id Converter::Impl::get_ray_flags(const llvm::Value *flags, uint32_t static_flags)
 {
-	emit_opacity_micromap_extension(impl);
-	impl.spirv_module.get_builder().addCapability(spv::CapabilityRayTracingOpacityMicromapKHR);
+	auto *constant = llvm::dyn_cast<llvm::ConstantInt>(flags);
+	if (constant)
+		static_flags |= constant->getUniqueInteger().getZExtValue();
+
+	auto &b = builder();
+	const auto force_2_state = spv::RayFlagsForceOpacityMicromap2StateKHRMask;
+	// D3D12 only permits this flag on devices with opacity micromaps. Drop a known
+	// bit on other targets so the pipeline can still be created.
+	if (options.micromap_support == MicromapSupport::Unsupported)
+		static_flags &= ~force_2_state;
+	else if (!b.hasCapability(spv::CapabilityRayTracingOpacityMicromapKHR))
+	{
+		// RayFlags() can observe this bit even when traversal does not use micromaps.
+		const bool supports_dynamic_flags = options.micromap_support == MicromapSupport::Supported ||
+		    options.opacity_micromap_enabled || b.hasCapability(spv::CapabilityRayTracingOpacityMicromapExecutionModeKHR);
+		if ((static_flags & force_2_state) || (!constant && supports_dynamic_flags))
+		{
+			emit_opacity_micromap_extension(*this);
+			b.addCapability(spv::CapabilityRayTracingOpacityMicromapKHR);
+		}
+	}
+
+	if (constant)
+		return b.makeUintConstant(static_flags);
+	if (!static_flags)
+		return get_id_for_value(flags);
+
+	auto *op = allocate(spv::OpBitwiseOr, b.makeUintType(32));
+	op->add_id(get_id_for_value(flags));
+	op->add_id(b.makeUintConstant(static_flags));
+	add(op);
+	return op->id;
 }
 
 bool Converter::Impl::emit_execution_modes_ray_query()
@@ -7479,7 +7509,7 @@ bool Converter::Impl::emit_execution_modes_ray_query()
 				(is_legacy && options.ray_query_force_omm_execution_mode_in_legacy_sm) ||
 				shader_analysis.ray_query.requires_opacity_micromap_tracing;
 
-		if (omm_possible)
+		if (omm_possible && options.micromap_support != MicromapSupport::Unsupported)
 		{
 			// No need to declare the execution mode if it's not used.
 			emit_opacity_micromap_extension(*this);
@@ -7487,10 +7517,6 @@ bool Converter::Impl::emit_execution_modes_ray_query()
 			spv::Id enable_id = builder.makeBoolConstant(true);
 			builder.addExecutionModeId(
 				spirv_module.get_entry_function(), spv::ExecutionModeOpacityMicromapIdKHR, enable_id);
-
-			// OMM and ray query is only relevant if explicitly asked for.
-			if (shader_analysis.can_require_opacity_micromap_ray_flags)
-				emit_opacity_micromap_flags_capability(*this);
 		}
 	}
 
@@ -7503,9 +7529,6 @@ bool Converter::Impl::emit_execution_modes_ray_tracing()
 	builder.addCapability(spv::CapabilityRayTracingKHR);
 	if (options.ray_tracing_primitive_culling_enabled && shader_analysis.can_require_primitive_culling)
 		builder.addCapability(spv::CapabilityRayTraversalPrimitiveCullingKHR);
-
-	if (options.opacity_micromap_enabled && shader_analysis.can_require_opacity_micromap_ray_flags)
-		emit_opacity_micromap_flags_capability(*this);
 
 	builder.addExtension("SPV_KHR_ray_tracing");
 	builder.addExtension("SPV_EXT_descriptor_indexing");
@@ -9983,6 +10006,11 @@ void Converter::Impl::set_option(const OptionBase &cap)
 		    static_cast<const OptionOpacityMicromap &>(cap).trace_ray_enabled;
 		options.ray_query_force_omm_execution_mode_in_legacy_sm =
 		    static_cast<const OptionOpacityMicromap &>(cap).ray_query_force_omm_execution_mode_in_legacy_sm;
+		break;
+
+	case Option::OpacityMicromapSupport:
+		options.micromap_support = static_cast<const OptionOpacityMicromapSupport &>(cap).supported ?
+		                           MicromapSupport::Supported : MicromapSupport::Unsupported;
 		break;
 
 	case Option::BranchControl:

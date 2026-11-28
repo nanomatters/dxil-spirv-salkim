@@ -34,7 +34,7 @@ extern "C" {
 #endif
 
 #define DXIL_SPV_API_VERSION_MAJOR 2
-#define DXIL_SPV_API_VERSION_MINOR 80
+#define DXIL_SPV_API_VERSION_MINOR 81
 #define DXIL_SPV_API_VERSION_PATCH 0
 
 #define DXIL_SPV_DESCRIPTOR_QA_INTERFACE_VERSION 2
@@ -511,6 +511,7 @@ typedef enum dxil_spv_option
 	DXIL_SPV_OPTION_SHADER_FMA = 0x10000,
 	DXIL_SPV_OPTION_COOPERATIVE_MATRIX_MAINTENANCE_1_SUPPORT = 58, /* This is immediately deprecated and will be removed at some point. */
 	DXIL_SPV_OPTION_RAY_TRACING_LINEAR_SWEPT_SPHERES = 59,
+	DXIL_SPV_OPTION_OPACITY_MICROMAP_SUPPORT = 60,
 	DXIL_SPV_OPTION_INT_MAX = 0x7fffffff
 } dxil_spv_option;
 
@@ -755,6 +756,14 @@ typedef struct dxil_spv_option_opacity_micromap
 	dxil_spv_bool trace_ray_enabled;
 	dxil_spv_bool ray_query_force_omm_execution_mode_in_legacy_sm;
 } dxil_spv_option_opacity_micromap;
+
+/* The enabled Vulkan device feature, independent of the pipeline's traversal flags.
+ * When omitted, explicit shader flags can declare a requirement on the target. */
+typedef struct dxil_spv_option_opacity_micromap_support
+{
+	dxil_spv_option_base base;
+	dxil_spv_bool supported;
+} dxil_spv_option_opacity_micromap_support;
 
 typedef struct dxil_spv_option_branch_control
 {

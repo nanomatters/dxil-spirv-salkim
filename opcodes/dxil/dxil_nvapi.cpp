@@ -684,7 +684,7 @@ static bool emit_nvapi_extn_op_hit_object_trace_ray(Converter::Impl &impl, const
 	builder.addCapability(spv::CapabilityShaderInvocationReorderNV);
 
 	spv::Id acceleration_structure = impl.get_id_for_value(instruction->getOperand(1));
-	spv::Id ray_flags = impl.get_id_for_value(instruction->getOperand(2));
+	spv::Id ray_flags = impl.get_ray_flags(instruction->getOperand(2));
 	spv::Id instance_inclusion_mask = impl.get_id_for_value(instruction->getOperand(3));
 	spv::Id ray_contribution_to_hit_group = impl.get_id_for_value(instruction->getOperand(4));
 	spv::Id multiplier_for_geometry = impl.get_id_for_value(instruction->getOperand(5));

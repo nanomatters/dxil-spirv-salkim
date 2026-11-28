@@ -1,0 +1,17 @@
+RaytracingAccelerationStructure AS : register(t0);
+RWStructuredBuffer<uint> Result : register(u1);
+
+void trace(uint flags)
+{
+	RayDesc ray = { float3(0, 0, 0), 0, float3(0, 0, 1), 10 };
+	RayQuery<RAY_FLAG_NONE> query;
+	query.TraceRayInline(AS, flags, 0xff, ray);
+	while (query.Proceed()) {}
+	Result[0] = query.RayFlags();
+}
+
+[numthreads(1, 1, 1)]
+void main()
+{
+	trace(RAY_FLAG_FORCE_OMM_2_STATE);
+}

@@ -1,0 +1,21 @@
+RaytracingAccelerationStructure AS : register(t0);
+RWStructuredBuffer<uint> Result : register(u1);
+cbuffer Params : register(b2) { uint dynamicFlags; };
+
+struct [raypayload] Payload
+{
+	uint flags : write(caller, closesthit, miss) : read(caller);
+};
+
+[shader("raygeneration")]
+void RayGen()
+{
+	RayDesc ray = { float3(0, 0, 0), 0, float3(0, 0, 1), 10 };
+	Payload payload = { 0 };
+	uint index = DispatchRaysIndex().x;
+	if (index == 0)
+		TraceRay(AS, RAY_FLAG_FORCE_OMM_2_STATE | RAY_FLAG_FORCE_OPAQUE, 0xff, 0, 1, 0, ray, payload);
+	else
+		TraceRay(AS, dynamicFlags, 0xff, 0, 1, 0, ray, payload);
+	Result[index] = payload.flags;
+}

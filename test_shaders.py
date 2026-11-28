@@ -290,6 +290,10 @@ def cross_compile_dxil(shader, args, paths, is_asm):
         hlsl_cmd += ['--opacity-micromap']
     if '.rq-omm.' in shader:
         hlsl_cmd += ['--ray-query-force-opacity-micromap']
+    if '.omm-target.' in shader:
+        hlsl_cmd += ['--opacity-micromap-support', '1']
+    if '.no-omm-target.' in shader:
+        hlsl_cmd += ['--opacity-micromap-support', '0']
     if '.sf-fp16-conv.' in shader:
         hlsl_cmd += ['--shader-quirk', '17']
     if '.no-feed-raster.' in shader:
