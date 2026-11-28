@@ -1,0 +1,74 @@
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 40
+; Schema: 0
+OpCapability Shader
+OpCapability ImageBuffer
+OpCapability RayQueryKHR
+OpCapability RayTraversalPrimitiveCullingKHR
+OpCapability VulkanMemoryModel
+OpCapability RayTracingOpacityMicromapKHR
+OpCapability RayTracingOpacityMicromapExecutionModeKHR
+OpExtension "SPV_KHR_opacity_micromap"
+OpExtension "SPV_KHR_ray_query"
+OpMemoryModel Logical Vulkan
+OpEntryPoint GLCompute %3 "main" %10 %14 %17
+OpExecutionMode %3 LocalSize 1 1 1
+OpExecutionModeId %3 OpacityMicromapIdKHR %6
+OpName %3 "main"
+OpDecorate %10 DescriptorSet 0
+OpDecorate %10 Binding 0
+OpDecorate %14 DescriptorSet 0
+OpDecorate %14 Binding 1
+OpDecorate %14 NonReadable
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeBool
+%6 = OpConstantTrue %5
+%7 = OpTypeInt 32 1
+%8 = OpTypeAccelerationStructureKHR
+%9 = OpTypePointer UniformConstant %8
+%10 = OpVariable %9 UniformConstant
+%11 = OpTypeInt 32 0
+%12 = OpTypeImage %11 Buffer 0 0 0 2 R32ui
+%13 = OpTypePointer UniformConstant %12
+%14 = OpVariable %13 UniformConstant
+%15 = OpTypeRayQueryKHR
+%16 = OpTypePointer Private %15
+%17 = OpVariable %16 Private
+%19 = OpConstant %11 1024
+%20 = OpConstant %11 255
+%21 = OpTypeFloat 32
+%22 = OpConstant %21 0
+%23 = OpConstant %21 1
+%24 = OpTypeVector %21 3
+%27 = OpConstant %21 10
+%30 = OpConstant %11 1
+%32 = OpConstant %11 0
+%33 = OpTypeVector %11 4
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+OpBranch %35
+%35 = OpLabel
+%18 = OpLoad %8 %10
+%25 = OpCompositeConstruct %24 %22 %22 %22
+%26 = OpCompositeConstruct %24 %22 %22 %23
+OpRayQueryInitializeKHR %17 %18 %19 %20 %25 %22 %26 %27
+OpBranch %36
+%36 = OpLabel
+%28 = OpRayQueryProceedKHR %5 %17
+OpLoopMerge %38 %37 None
+OpBranch %37
+%37 = OpLabel
+OpBranchConditional %28 %36 %38
+%38 = OpLabel
+OpBranch %39
+%39 = OpLabel
+%29 = OpRayQueryGetIntersectionTypeKHR %11 %17 %30
+%31 = OpLoad %12 %14
+%34 = OpCompositeConstruct %33 %29 %29 %29 %29
+OpImageWrite %31 %32 %34 NonPrivateTexel
+OpReturn
+OpFunctionEnd
+
