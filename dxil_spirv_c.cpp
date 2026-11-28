@@ -1310,6 +1310,15 @@ dxil_spv_result dxil_spv_converter_add_option(dxil_spv_converter converter, cons
 		break;
 	}
 
+	case DXIL_SPV_OPTION_OPACITY_MICROMAP_SUPPORT:
+	{
+		OptionOpacityMicromapSupport helper;
+		auto *omm = reinterpret_cast<const dxil_spv_option_opacity_micromap_support *>(option);
+		helper.supported = omm->supported == DXIL_SPV_TRUE;
+		converter->options.emplace_back(duplicate(helper));
+		break;
+	}
+
 	case DXIL_SPV_OPTION_BRANCH_CONTROL:
 	{
 		OptionBranchControl helper;

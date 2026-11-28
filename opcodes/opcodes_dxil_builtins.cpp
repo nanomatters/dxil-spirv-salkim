@@ -1032,21 +1032,18 @@ static bool analyze_dxil_atomic_op(Converter::Impl &impl, const llvm::CallInst *
 	return true;
 }
 
-static void analyze_ray_tracing_flags(Converter::Impl &impl, const llvm::Value *flags)
+static void analyze_ray_tracing_primitive_culling(Converter::Impl &impl, const llvm::Value *flags)
 {
 	if (const auto *flags_inst = llvm::dyn_cast<llvm::ConstantInt>(flags))
 	{
 		auto value = flags_inst->getUniqueInteger().getZExtValue();
 		if ((value & (spv::RayFlagsSkipTrianglesKHRMask | spv::RayFlagsSkipAABBsKHRMask)) != 0)
 			impl.shader_analysis.can_require_primitive_culling = true;
-		if ((value & spv::RayFlagsForceOpacityMicromap2StateKHRMask) != 0)
-			impl.shader_analysis.can_require_opacity_micromap_ray_flags = true;
 	}
 	else
 	{
 		// Non constant flags, so we must be conservative.
 		impl.shader_analysis.can_require_primitive_culling = true;
-		impl.shader_analysis.can_require_opacity_micromap_ray_flags = true;
 	}
 }
 
@@ -1121,7 +1118,7 @@ bool analyze_dxil_instruction_secondary_pass(Converter::Impl &impl, const llvm::
 		unsigned pos = (op == DXIL::Op::HitObject_Invoke) ? 2 : 15;
 		update_storage_class(impl, instruction->getOperand(pos), spv::StorageClassRayPayloadKHR);
 
-		analyze_ray_tracing_flags(impl, instruction->getOperand(2));
+		analyze_ray_tracing_primitive_culling(impl, instruction->getOperand(2));
 		break;
 	}
 
@@ -1570,20 +1567,6 @@ bool analyze_dxil_instruction_primary_pass(Converter::Impl &impl, const llvm::Ca
 		if (!value_is_ray_query(object))
 			impl.shader_analysis.ray_query.uses_non_direct_indexing = true;
 
-		// Primitive culling flag is implied, only analyze for Force2State flag.
-		// HLSL blocks any attempt to declare the Force2StateFlag unless SM 6.9 flag is also set.
-		// If OMM mode is forced, assume the Force2StateFlag can be passed through by some other means
-		// that HLSL compiler wouldn't be able to catch.
-
-		uint32_t sm_major = 0, sm_minor = 0;
-		Converter::Impl::get_shader_model(impl.bitcode_parser.get_module(), nullptr, &sm_major, &sm_minor);
-		bool is_legacy = sm_major * 100 + sm_minor < 609;
-
-		if (impl.shader_analysis.ray_query.requires_opacity_micromap_tracing ||
-			(is_legacy && impl.options.ray_query_force_omm_execution_mode_in_legacy_sm))
-		{
-			analyze_ray_tracing_flags(impl, instruction->getOperand(3));
-		}
 		break;
 	}
 
@@ -1599,13 +1582,8 @@ bool analyze_dxil_instruction_primary_pass(Converter::Impl &impl, const llvm::Ca
 		// fallthrough
 	case DXIL::Op::AllocateRayQuery:
 	{
-		uint32_t ray_flags;
-		if (!get_constant_operand(instruction, 1, &ray_flags))
+		if (!llvm::isa<llvm::ConstantInt>(instruction->getOperand(1)))
 			return false;
-
-		// TraceRayInline combines these template flags with its own ray flags.
-		if (ray_flags & spv::RayFlagsForceOpacityMicromap2StateKHRMask)
-			impl.shader_analysis.can_require_opacity_micromap_ray_flags = true;
 
 		// If we have to do worst-case allocation.
 		impl.shader_analysis.ray_query.num_ray_query_alloca++;

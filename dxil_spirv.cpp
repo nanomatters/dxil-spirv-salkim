@@ -209,6 +209,7 @@ static void print_help()
 	     "\t[--view-instance-to-viewport-spec-id <id>]\n"
 	     "\t[--view-index-to-view-instance-spec-id <id>]\n"
 	     "\t[--meta-descriptor descriptor kind set binding]\n"
+	     "\t[--opacity-micromap-support 0|1]\n"
 	     "\t[--ray-query-force-opacity-micromap]\n"
 	     "\t[--disable-feed-rasterizer]\n"
 	     "\t[--legacy-structurizer]\n");
@@ -257,6 +258,7 @@ struct Arguments
 	bool propagate_precise = false;
 	bool force_precise = false;
 	bool opacity_micromap = false;
+	int opacity_micromap_support = -1;
 	bool ray_query_force_omm = false;
 	bool force_flatten = false;
 	bool force_loop = false;
@@ -888,6 +890,9 @@ int main(int argc, char **argv)
 	cbs.add("--opacity-micromap", [&](CLIParser &) {
 		args.opacity_micromap = true;
 	});
+	cbs.add("--opacity-micromap-support", [&](CLIParser &parser) {
+		args.opacity_micromap_support = parser.next_uint() != 0;
+	});
 	cbs.add("--ray-query-force-opacity-micromap", [&](CLIParser &) {
 		args.ray_query_force_omm = true;
 	});
@@ -1249,6 +1254,14 @@ int main(int argc, char **argv)
 			args.ray_query_force_omm ? DXIL_SPV_TRUE : DXIL_SPV_FALSE
 		};
 		dxil_spv_converter_add_option(converter, &omm.base);
+	}
+	if (args.opacity_micromap_support >= 0)
+	{
+		const dxil_spv_option_opacity_micromap_support target = {
+			{ DXIL_SPV_OPTION_OPACITY_MICROMAP_SUPPORT },
+			args.opacity_micromap_support ? DXIL_SPV_TRUE : DXIL_SPV_FALSE
+		};
+		dxil_spv_converter_add_option(converter, &target.base);
 	}
 
 	{

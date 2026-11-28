@@ -1,0 +1,70 @@
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 38
+; Schema: 0
+OpCapability Shader
+OpCapability ImageBuffer
+OpCapability RayQueryKHR
+OpCapability RayTraversalPrimitiveCullingKHR
+OpCapability VulkanMemoryModel
+OpCapability RayTracingOpacityMicromapKHR
+OpExtension "SPV_KHR_opacity_micromap"
+OpExtension "SPV_KHR_ray_query"
+OpMemoryModel Logical Vulkan
+OpEntryPoint GLCompute %3 "main" %8 %12 %15
+OpExecutionMode %3 LocalSize 1 1 1
+OpName %3 "main"
+OpDecorate %8 DescriptorSet 0
+OpDecorate %8 Binding 0
+OpDecorate %12 DescriptorSet 0
+OpDecorate %12 Binding 1
+OpDecorate %12 NonReadable
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeInt 32 1
+%6 = OpTypeAccelerationStructureKHR
+%7 = OpTypePointer UniformConstant %6
+%8 = OpVariable %7 UniformConstant
+%9 = OpTypeInt 32 0
+%10 = OpTypeImage %9 Buffer 0 0 0 2 R32ui
+%11 = OpTypePointer UniformConstant %10
+%12 = OpVariable %11 UniformConstant
+%13 = OpTypeRayQueryKHR
+%14 = OpTypePointer Private %13
+%15 = OpVariable %14 Private
+%17 = OpConstant %9 1024
+%18 = OpConstant %9 255
+%19 = OpTypeFloat 32
+%20 = OpConstant %19 0
+%21 = OpConstant %19 1
+%22 = OpTypeVector %19 3
+%25 = OpConstant %19 10
+%26 = OpTypeBool
+%30 = OpConstant %9 0
+%31 = OpTypeVector %9 4
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+OpBranch %33
+%33 = OpLabel
+%16 = OpLoad %6 %8
+%23 = OpCompositeConstruct %22 %20 %20 %20
+%24 = OpCompositeConstruct %22 %20 %20 %21
+OpRayQueryInitializeKHR %15 %16 %17 %18 %23 %20 %24 %25
+OpBranch %34
+%34 = OpLabel
+%27 = OpRayQueryProceedKHR %26 %15
+OpLoopMerge %36 %35 None
+OpBranch %35
+%35 = OpLabel
+OpBranchConditional %27 %34 %36
+%36 = OpLabel
+OpBranch %37
+%37 = OpLabel
+%28 = OpRayQueryGetRayFlagsKHR %9 %15
+%29 = OpLoad %10 %12
+%32 = OpCompositeConstruct %31 %28 %28 %28 %28
+OpImageWrite %29 %30 %32 NonPrivateTexel
+OpReturn
+OpFunctionEnd
+

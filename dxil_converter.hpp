@@ -292,6 +292,7 @@ enum class Option : uint32_t
 	ShaderFma = 0x10000,
 	CooperativeMatrixMaintenance1Support = 58,
 	RayTracingLinearSweptSpheres = 59,
+	OpacityMicromapSupport = 60,
 	Count
 };
 
@@ -654,11 +655,8 @@ struct OptionOpacityMicromap : OptionBase
 	{
 	}
 
-	// Flags if SPV_KHR_opacity_micromap is supported and enabled for the pipeline in question, i.e.
-	// D3D12_RAYTRACING_PIPELINE_FLAG_ALLOW_OPACITY_MICROMAPS.
-	// If ForceOpacityMicromap2StateKHR can potentially be used with this enabled,
-	// CapabilityRayTracingOpacityMicromapKHR is turned on.
-	// This only applies to TraceRay() in RTPSOs and has no effect on Ray Queries.
+	// D3D12_RAYTRACING_PIPELINE_FLAG_ALLOW_OPACITY_MICROMAPS. Older callers
+	// also use this to indicate that the target supports micromap ray flags.
 	bool trace_ray_enabled = false;
 
 	// In Ray Query with KHR_omm,
@@ -666,15 +664,23 @@ struct OptionOpacityMicromap : OptionBase
 	// There are two ways to enable this mode:
 	// - SM 6.9 RayQuery has a flag to enable it per RayQuery object. We will conservatively enable the execution mode
 	//   if at least one such ray query is present.
-	//   Presence of explicit SM 6.9 ray query flag will force SPV_KHR_omm to be enabled.
 	//   If the shader is >= 6.9, this is the only way to enable Ray Query OMM.
-	//   Using explicit RayQuery OMM implies support for it and dxil-spirv will emit OMM code.
 	// - Force it with this flag for legacy models (ignored in SM >= 6.9).
 	//   It will pretend that every RayQuery object is marked with the SM 6.9 flag.
 	//   This flag is intended to be used with NVAPI OMM,
 	//   but also to workaround potential UB scenarios apps will introduce in the wild.
-	//   Setting this bit implies OMMs are supported by the device, regardless of trace_ray_enabled.
+	// An explicit target without micromap support takes precedence over both paths.
 	bool ray_query_force_omm_execution_mode_in_legacy_sm = false;
+};
+
+struct OptionOpacityMicromapSupport : OptionBase
+{
+	OptionOpacityMicromapSupport()
+	    : OptionBase(Option::OpacityMicromapSupport)
+	{
+	}
+
+	bool supported = false;
 };
 
 struct OptionBranchControl : OptionBase

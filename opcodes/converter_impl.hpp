@@ -323,6 +323,7 @@ struct Converter::Impl
 	bool emit_execution_modes_pixel_late();
 	bool emit_execution_modes_ray_tracing();
 	bool emit_execution_modes_ray_query();
+	spv::Id get_ray_flags(const llvm::Value *flags, uint32_t static_flags = 0);
 	bool emit_execution_modes_amplification();
 	bool emit_execution_modes_mesh();
 	bool emit_execution_modes_fp_denorm_rounding();
@@ -754,6 +755,8 @@ struct Converter::Impl
 	};
 	SizeAlignment get_physical_size_for_type(spv::Id type_id);
 
+	enum class MicromapSupport { Unspecified, Supported, Unsupported };
+
 	void set_option(const OptionBase &cap);
 	struct
 	{
@@ -827,6 +830,7 @@ struct Converter::Impl
 			bool assume_uniform_scale = false;
 		} grad_opt;
 		bool opacity_micromap_enabled = false;
+		MicromapSupport micromap_support = MicromapSupport::Unspecified;
 		unsigned physical_address_descriptor_stride = 1;
 		unsigned physical_address_descriptor_offset = 0;
 		unsigned force_subgroup_size = 0;
@@ -1056,7 +1060,6 @@ struct Converter::Impl
 		bool require_subgroup_shuffles = false;
 		bool subgroup_ballot_reads_upper = false;
 		bool subgroup_ballot_reads_first = false;
-		bool can_require_opacity_micromap_ray_flags = false;
 		bool need_maximal_reconvergence_helper_call = false;
 		bool has_group_shared_barrier = false;
 		bool has_group_shared_access = false;

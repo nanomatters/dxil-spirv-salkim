@@ -1,0 +1,116 @@
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 64
+; Schema: 0
+OpCapability Shader
+OpCapability UniformBufferArrayDynamicIndexing
+OpCapability SampledImageArrayDynamicIndexing
+OpCapability StorageBufferArrayDynamicIndexing
+OpCapability StorageImageArrayDynamicIndexing
+OpCapability ImageBuffer
+OpCapability RayTraversalPrimitiveCullingKHR
+OpCapability RayTracingKHR
+OpCapability RuntimeDescriptorArray
+OpCapability UniformBufferArrayNonUniformIndexing
+OpCapability SampledImageArrayNonUniformIndexing
+OpCapability StorageBufferArrayNonUniformIndexing
+OpCapability StorageImageArrayNonUniformIndexing
+OpCapability VulkanMemoryModel
+OpExtension "SPV_EXT_descriptor_indexing"
+OpExtension "SPV_KHR_ray_tracing"
+OpMemoryModel Logical Vulkan
+OpEntryPoint RayGenerationKHR %3 "main" %8 %12 %19 %22 %23 %26
+OpName %3 "main"
+OpName %8 "AS"
+OpName %12 "Result"
+OpName %17 "ParamsUBO"
+OpName %19 "Params"
+OpName %20 ""
+OpDecorate %8 DescriptorSet 0
+OpDecorate %8 Binding 0
+OpDecorate %12 DescriptorSet 0
+OpDecorate %12 Binding 1
+OpDecorate %12 NonReadable
+OpDecorate %16 ArrayStride 16
+OpMemberDecorate %17 0 Offset 0
+OpDecorate %17 Block
+OpDecorate %19 DescriptorSet 0
+OpDecorate %19 Binding 2
+OpDecorate %26 BuiltIn LaunchIdKHR
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeInt 32 1
+%6 = OpTypeAccelerationStructureKHR
+%7 = OpTypePointer UniformConstant %6
+%8 = OpVariable %7 UniformConstant
+%9 = OpTypeInt 32 0
+%10 = OpTypeImage %9 Buffer 0 0 0 2 R32ui
+%11 = OpTypePointer UniformConstant %10
+%12 = OpVariable %11 UniformConstant
+%13 = OpConstant %9 1
+%14 = OpTypeFloat 32
+%15 = OpTypeVector %14 4
+%16 = OpTypeArray %15 %13
+%17 = OpTypeStruct %16
+%18 = OpTypePointer Uniform %17
+%19 = OpVariable %18 Uniform
+%20 = OpTypeStruct %9
+%21 = OpTypePointer RayPayloadKHR %20
+%22 = OpVariable %21 RayPayloadKHR
+%23 = OpVariable %21 RayPayloadKHR
+%24 = OpTypeVector %9 3
+%25 = OpTypePointer Input %24
+%26 = OpVariable %25 Input
+%27 = OpTypePointer Input %9
+%29 = OpConstant %9 0
+%31 = OpTypeBool
+%34 = OpTypePointer Uniform %15
+%37 = OpTypeVector %9 4
+%40 = OpTypePointer RayPayloadKHR %9
+%42 = OpConstant %9 255
+%43 = OpConstant %14 0
+%44 = OpConstant %14 1
+%45 = OpConstant %14 10
+%46 = OpTypeVector %14 3
+%57 = OpTypePointer Function %9
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+OpBranch %59
+%59 = OpLabel
+%28 = OpAccessChain %27 %26 %29
+%30 = OpLoad %9 %28
+%32 = OpIEqual %31 %30 %29
+%33 = OpLoad %6 %8
+OpSelectionMerge %62 None
+OpBranchConditional %32 %61 %60
+%60 = OpLabel
+%35 = OpAccessChain %34 %19 %29 %29
+%36 = OpLoad %15 %35
+%38 = OpBitcast %37 %36
+%39 = OpCompositeExtract %9 %38 0
+%41 = OpInBoundsAccessChain %40 %22 %29
+OpStore %41 %29
+%47 = OpCompositeConstruct %46 %43 %43 %43
+%48 = OpCompositeConstruct %46 %43 %43 %44
+OpTraceRayKHR %33 %39 %42 %29 %13 %29 %47 %43 %48 %45 %22
+%49 = OpLoad %9 %41
+OpBranch %62
+%61 = OpLabel
+%50 = OpInBoundsAccessChain %40 %23 %29
+OpStore %50 %29
+%51 = OpCompositeConstruct %46 %43 %43 %43
+%52 = OpCompositeConstruct %46 %43 %43 %44
+OpTraceRayKHR %33 %13 %42 %29 %13 %29 %51 %43 %52 %45 %23
+%53 = OpLoad %9 %50
+OpBranch %62
+%62 = OpLabel
+%54 = OpPhi %9 %53 %61 %49 %60
+OpBranch %63
+%63 = OpLabel
+%55 = OpLoad %10 %12
+%56 = OpCompositeConstruct %37 %54 %54 %54 %54
+OpImageWrite %55 %30 %56 NonPrivateTexel
+OpReturn
+OpFunctionEnd
+

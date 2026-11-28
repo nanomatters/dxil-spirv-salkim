@@ -78,7 +78,7 @@ bool emit_trace_ray_instruction(Converter::Impl &impl, const llvm::CallInst *ins
 
 	auto &builder = impl.builder();
 	spv::Id acceleration_structure = impl.get_id_for_value(inst->getOperand(1));
-	spv::Id ray_flags = impl.get_id_for_value(inst->getOperand(2));
+	spv::Id ray_flags = impl.get_ray_flags(inst->getOperand(2));
 	spv::Id instance_inclusion_mask = impl.get_id_for_value(inst->getOperand(3));
 	spv::Id ray_contribution_to_hit_group = impl.get_id_for_value(inst->getOperand(4));
 	spv::Id multiplier_for_geometry = impl.get_id_for_value(inst->getOperand(5));
@@ -462,24 +462,7 @@ bool emit_ray_query_trace_ray_inline_instruction(Converter::Impl &impl, const ll
 	init_op->add_id(ray_object_id);
 	init_op->add_id(impl.get_id_for_value(instruction->getOperand(2)));
 
-	// The template type of the ray query object is embedded in the object itself, we must OR in the constant flags.
-	if (auto *const_flags = llvm::dyn_cast<llvm::ConstantInt>(instruction->getOperand(3)))
-	{
-		ray_query_flags |= const_flags->getUniqueInteger().getZExtValue();
-		init_op->add_id(builder.makeUintConstant(ray_query_flags));
-	}
-	else if (ray_query_flags == 0)
-	{
-		init_op->add_id(impl.get_id_for_value(instruction->getOperand(3)));
-	}
-	else
-	{
-		auto *or_op = impl.allocate(spv::OpBitwiseOr, builder.makeUintType(32));
-		or_op->add_id(impl.get_id_for_value(instruction->getOperand(3)));
-		or_op->add_id(builder.makeUintConstant(ray_query_flags));
-		impl.add(or_op);
-		init_op->add_id(or_op->id);
-	}
+	init_op->add_id(impl.get_ray_flags(instruction->getOperand(3), ray_query_flags));
 
 	init_op->add_id(impl.get_id_for_value(instruction->getOperand(4)));
 
@@ -699,7 +682,7 @@ bool emit_hit_object_trace_ray_instruction(Converter::Impl &impl, const llvm::Ca
 	builder.addCapability(spv::CapabilityShaderInvocationReorderEXT);
 
 	spv::Id acceleration_structure = impl.get_id_for_value(inst->getOperand(1));
-	spv::Id ray_flags = impl.get_id_for_value(inst->getOperand(2));
+	spv::Id ray_flags = impl.get_ray_flags(inst->getOperand(2));
 	spv::Id instance_inclusion_mask = impl.get_id_for_value(inst->getOperand(3));
 	spv::Id ray_contribution_to_hit_group = impl.get_id_for_value(inst->getOperand(4));
 	spv::Id multiplier_for_geometry = impl.get_id_for_value(inst->getOperand(5));
@@ -837,7 +820,7 @@ bool emit_hit_object_make_miss_instruction(Converter::Impl &impl, const llvm::Ca
 	if (!build_hit_object(impl, inst, hit_object))
 		return false;
 
-	spv::Id ray_flags = impl.get_id_for_value(inst->getOperand(1));
+	spv::Id ray_flags = impl.get_ray_flags(inst->getOperand(1));
 	spv::Id miss_shader_index = impl.get_id_for_value(inst->getOperand(2));
 
 	spv::Id ray_origin[3];
