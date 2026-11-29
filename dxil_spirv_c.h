@@ -34,7 +34,7 @@ extern "C" {
 #endif
 
 #define DXIL_SPV_API_VERSION_MAJOR 2
-#define DXIL_SPV_API_VERSION_MINOR 81
+#define DXIL_SPV_API_VERSION_MINOR 82
 #define DXIL_SPV_API_VERSION_PATCH 0
 
 #define DXIL_SPV_DESCRIPTOR_QA_INTERFACE_VERSION 2
@@ -512,6 +512,7 @@ typedef enum dxil_spv_option
 	DXIL_SPV_OPTION_COOPERATIVE_MATRIX_MAINTENANCE_1_SUPPORT = 58, /* This is immediately deprecated and will be removed at some point. */
 	DXIL_SPV_OPTION_RAY_TRACING_LINEAR_SWEPT_SPHERES = 59,
 	DXIL_SPV_OPTION_OPACITY_MICROMAP_SUPPORT = 60,
+	DXIL_SPV_OPTION_RAY_TRACING_CLUSTERS = 61,
 	DXIL_SPV_OPTION_INT_MAX = 0x7fffffff
 } dxil_spv_option;
 
@@ -962,6 +963,13 @@ typedef struct dxil_spv_option_ray_tracing_linear_swept_spheres
 	dxil_spv_option_base base;
 	dxil_spv_bool supported;
 } dxil_spv_option_ray_tracing_linear_swept_spheres;
+
+/* Enables native cluster IDs. Without the feature, DXR specifies CLUSTER_ID_INVALID. */
+typedef struct dxil_spv_option_ray_tracing_clusters
+{
+	dxil_spv_option_base base;
+	dxil_spv_bool supported;
+} dxil_spv_option_ray_tracing_clusters;
 
 /* Gets the ABI version used to build this library. Used to detect API/ABI mismatches. */
 DXIL_SPV_PUBLIC_API void dxil_spv_get_version(unsigned *major, unsigned *minor, unsigned *patch);

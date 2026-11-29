@@ -1,0 +1,11 @@
+RWStructuredBuffer<uint2> output : register(u0);
+
+[shader("raygeneration")]
+void main()
+{
+	uint index = DispatchRaysIndex().x;
+	RayDesc ray = {float3(index, 0, 0), 0, float3(0, 0, 1), 100};
+	dx::HitObject miss = dx::HitObject::MakeMiss(0, 0, ray);
+	dx::HitObject empty = dx::HitObject::MakeNop();
+	output[index] = uint2(miss.GetClusterID(), empty.GetClusterID());
+}

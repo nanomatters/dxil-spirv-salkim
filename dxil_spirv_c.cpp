@@ -1601,6 +1601,15 @@ dxil_spv_result dxil_spv_converter_add_option(dxil_spv_converter converter, cons
 		break;
 	}
 
+	case DXIL_SPV_OPTION_RAY_TRACING_CLUSTERS:
+	{
+		OptionRayTracingClusters helper;
+		auto *clusters = reinterpret_cast<const dxil_spv_option_ray_tracing_clusters *>(option);
+		helper.supported = clusters->supported == DXIL_SPV_TRUE;
+		converter->options.emplace_back(duplicate(helper));
+		break;
+	}
+
 	case DXIL_SPV_OPTION_RAY_TRACING_LINEAR_SWEPT_SPHERES:
 	{
 		OptionRayTracingLinearSweptSpheres helper;

@@ -1,0 +1,17 @@
+struct [raypayload] Payload
+{
+	uint value : read(closesthit) : write(caller);
+};
+
+RaytracingAccelerationStructure scene : register(t0);
+RWStructuredBuffer<uint> output : register(u0);
+
+[shader("raygeneration")]
+void main()
+{
+	RayDesc ray = {float3(DispatchRaysIndex().xy, 0), 0, float3(0, 0, 1), 100};
+	Payload payload = {0};
+	dx::HitObject hit = dx::HitObject::TraceRay(scene, RAY_FLAG_NONE, 255, 0, 1, 0, ray, payload);
+	if (hit.IsHit())
+		output[DispatchRaysIndex().x] = hit.GetClusterID();
+}

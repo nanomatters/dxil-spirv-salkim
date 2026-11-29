@@ -466,6 +466,9 @@ bool emit_dxil_instruction(Converter::Impl &impl, const llvm::CallInst *instruct
 	if (!get_constant_operand(instruction, 0, &opcode))
 		return false;
 
+	if (opcode & 0x80000000u)
+		return emit_experimental_ray_tracing_instruction(impl, instruction, DXIL::ExperimentalOp(opcode));
+
 	if (opcode >= unsigned(DXIL::Op::Count))
 	{
 		LOGE("DXIL opcode %u is out of range.\n", opcode);

@@ -102,6 +102,8 @@ def cross_compile_dxil(shader, args, paths, is_asm):
         version_minor = 7
     elif '.sm69.' in shader:
         version_minor = 9
+    elif '.sm610.' in shader:
+        version_minor = 10
 
     if not is_asm:
         dxil_path = create_temporary()
@@ -265,6 +267,8 @@ def cross_compile_dxil(shader, args, paths, is_asm):
         hlsl_cmd += ['--nvapi', '127', '0']
     if '.lss.' in shader or '-lss.' in shader:
         hlsl_cmd += ['--ray-tracing-lss']
+    if '.clusters.' in shader:
+        hlsl_cmd += ['--ray-tracing-clusters']
     if '.heap-robustness-cbv.' in shader:
         hlsl_cmd += ['--meta-descriptor', '0', '3', '10', '20']
     if '.heap-raw-va-cbv.' in shader:
