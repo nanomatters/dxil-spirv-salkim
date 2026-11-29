@@ -4,7 +4,7 @@ struct [raypayload] Payload
 };
 
 RaytracingAccelerationStructure scene : register(t0);
-RWStructuredBuffer<uint> output : register(u0);
+RWStructuredBuffer<uint4> output : register(u0);
 
 [shader("raygeneration")]
 void main()
@@ -13,5 +13,9 @@ void main()
 	Payload payload = {0};
 	dx::HitObject hit = dx::HitObject::TraceRay(scene, RAY_FLAG_NONE, 255, 0, 1, 0, ray, payload);
 	if (hit.IsHit())
-		output[DispatchRaysIndex().x] = hit.GetClusterID();
+	{
+		BuiltInTrianglePositions vertices = hit.TriangleObjectPositions();
+		output[DispatchRaysIndex().x] = uint4(hit.GetClusterID(), asuint(vertices.p0.z),
+		                                      asuint(vertices.p1.y), asuint(vertices.p2.x));
+	}
 }

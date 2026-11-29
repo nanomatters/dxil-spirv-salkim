@@ -1159,6 +1159,10 @@ bool analyze_dxil_instruction_primary_pass(Converter::Impl &impl, const llvm::Ca
 	if (!get_constant_operand(instruction, 0, &opcode))
 		return false;
 
+	if (opcode >= unsigned(DXIL::ExperimentalOp::TriangleObjectPosition) &&
+	    opcode <= unsigned(DXIL::ExperimentalOp::HitObject_TriangleObjectPosition))
+		impl.scalarized_triangle_positions.insert(instruction);
+
 	if (impl.options.descriptor_qa_enabled && impl.options.descriptor_qa_sink_handles)
 		analyze_descriptor_handle_sink(impl, instruction, bb);
 

@@ -236,6 +236,10 @@ enum class ExperimentalOp : unsigned
 	RayQuery_CandidateClusterID = 0x80000004u,
 	RayQuery_CommittedClusterID = 0x80000005u,
 	HitObject_ClusterID = 0x80000006u,
+	TriangleObjectPosition = 0x80000007u,
+	RayQuery_CandidateTriangleObjectPosition = 0x80000008u,
+	RayQuery_CommittedTriangleObjectPosition = 0x80000009u,
+	HitObject_TriangleObjectPosition = 0x8000000au,
 };
 
 enum class Op : unsigned

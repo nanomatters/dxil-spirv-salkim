@@ -1,7 +1,7 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Unknown(30017); 21022
-; Bound: 52
+; Bound: 79
 ; Schema: 0
 OpCapability Shader
 OpCapability UniformBufferArrayDynamicIndexing
@@ -15,11 +15,13 @@ OpCapability UniformBufferArrayNonUniformIndexing
 OpCapability SampledImageArrayNonUniformIndexing
 OpCapability StorageBufferArrayNonUniformIndexing
 OpCapability StorageImageArrayNonUniformIndexing
+OpCapability RayTracingPositionFetchKHR
 OpCapability VulkanMemoryModel
 OpCapability ShaderInvocationReorderEXT
 OpExtension "SPV_EXT_descriptor_indexing"
 OpExtension "SPV_EXT_shader_invocation_reorder"
 OpExtension "SPV_KHR_ray_tracing"
+OpExtension "SPV_KHR_ray_tracing_position_fetch"
 OpMemoryModel Logical Vulkan
 OpEntryPoint RayGenerationKHR %3 "main" %8 %12 %15 %18
 OpName %3 "main"
@@ -61,13 +63,18 @@ OpDecorate %18 BuiltIn LaunchIdKHR
 %39 = OpTypeHitObjectEXT
 %40 = OpTypePointer Function %39
 %42 = OpTypeBool
-%44 = OpConstant %9 4294967295
-%46 = OpTypeVector %9 4
+%44 = OpConstant %9 3
+%45 = OpTypeArray %36 %44
+%47 = OpConstant %9 4294967295
+%54 = OpTypeVector %9 4
+%56 = OpUndef %54
+%62 = OpConstant %9 4
+%72 = OpConstant %9 2
 %3 = OpFunction %1 None %2
 %4 = OpLabel
 %41 = OpVariable %40 Function
-OpBranch %48
-%48 = OpLabel
+OpBranch %75
+%75 = OpLabel
 %20 = OpAccessChain %19 %18 %21
 %22 = OpLoad %9 %20
 %23 = OpAccessChain %19 %18 %24
@@ -81,16 +88,41 @@ OpStore %31 %21
 %38 = OpCompositeConstruct %36 %33 %33 %34
 OpHitObjectTraceRayEXT %41 %29 %21 %32 %21 %24 %21 %37 %33 %38 %35 %15
 %43 = OpHitObjectIsHitEXT %42 %41
-OpSelectionMerge %50 None
-OpBranchConditional %43 %49 %50
-%49 = OpLabel
-%45 = OpLoad %10 %12
-%47 = OpCompositeConstruct %46 %44 %44 %44 %44
-OpImageWrite %45 %22 %47 NonPrivateTexel
-OpBranch %50
-%50 = OpLabel
-OpBranch %51
-%51 = OpLabel
+OpSelectionMerge %77 None
+OpBranchConditional %43 %76 %77
+%76 = OpLabel
+%46 = OpHitObjectGetIntersectionTriangleVertexPositionsEXT %45 %41
+%48 = OpCompositeExtract %26 %46 0 2
+%49 = OpBitcast %9 %48
+%50 = OpCompositeExtract %26 %46 1 1
+%51 = OpBitcast %9 %50
+%52 = OpCompositeExtract %26 %46 2 0
+%53 = OpBitcast %9 %52
+%55 = OpCompositeInsert %54 %47 %56 0
+%57 = OpCompositeInsert %54 %49 %55 1
+%58 = OpCompositeInsert %54 %51 %57 2
+%59 = OpCompositeInsert %54 %53 %58 3
+%60 = OpLoad %10 %12
+%61 = OpIMul %9 %22 %62
+%63 = OpCompositeExtract %9 %59 0
+%64 = OpCompositeExtract %9 %59 1
+%65 = OpCompositeExtract %9 %59 2
+%66 = OpCompositeExtract %9 %59 3
+%67 = OpCompositeConstruct %54 %63 %63 %63 %63
+OpImageWrite %60 %61 %67 NonPrivateTexel
+%68 = OpCompositeConstruct %54 %64 %64 %64 %64
+%69 = OpIAdd %9 %61 %24
+OpImageWrite %60 %69 %68 NonPrivateTexel
+%70 = OpCompositeConstruct %54 %65 %65 %65 %65
+%71 = OpIAdd %9 %61 %72
+OpImageWrite %60 %71 %70 NonPrivateTexel
+%73 = OpCompositeConstruct %54 %66 %66 %66 %66
+%74 = OpIAdd %9 %61 %44
+OpImageWrite %60 %74 %73 NonPrivateTexel
+OpBranch %77
+%77 = OpLabel
+OpBranch %78
+%78 = OpLabel
 OpReturn
 OpFunctionEnd
 

@@ -1,5 +1,5 @@
 RaytracingAccelerationStructure scene : register(t0);
-RWStructuredBuffer<uint> output : register(u0);
+RWStructuredBuffer<uint4> output : register(u0);
 
 [numthreads(1, 1, 1)]
 void main(uint3 index : SV_DispatchThreadID)
@@ -12,12 +12,16 @@ void main(uint3 index : SV_DispatchThreadID)
 	{
 		if (query.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)
 		{
-			output[index.x * 2] = query.CandidateClusterID();
+			BuiltInTrianglePositions vertices = query.CandidateTriangleObjectPositions();
+			output[index.x * 2] = uint4(query.CandidateClusterID(), asuint(vertices.p0.x),
+			                            asuint(vertices.p1.y), asuint(vertices.p2.z));
 			query.CommitNonOpaqueTriangleHit();
 		}
 	}
 	if (query.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
 	{
-		output[index.x * 2 + 1] = query.CommittedClusterID();
+		BuiltInTrianglePositions vertices = query.CommittedTriangleObjectPositions();
+		output[index.x * 2 + 1] = uint4(query.CommittedClusterID(), asuint(vertices.p2.x),
+		                                asuint(vertices.p1.y), asuint(vertices.p0.z));
 	}
 }

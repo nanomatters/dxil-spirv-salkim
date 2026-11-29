@@ -1,7 +1,7 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Unknown(30017); 21022
-; Bound: 19
+; Bound: 46
 ; Schema: 0
 OpCapability Shader
 OpCapability UniformBufferArrayDynamicIndexing
@@ -14,36 +14,66 @@ OpCapability UniformBufferArrayNonUniformIndexing
 OpCapability SampledImageArrayNonUniformIndexing
 OpCapability StorageBufferArrayNonUniformIndexing
 OpCapability StorageImageArrayNonUniformIndexing
+OpCapability RayTracingPositionFetchKHR
 OpCapability VulkanMemoryModel
 OpExtension "SPV_EXT_descriptor_indexing"
 OpExtension "SPV_KHR_ray_tracing"
+OpExtension "SPV_KHR_ray_tracing_position_fetch"
 OpMemoryModel Logical Vulkan
-OpEntryPoint ClosestHitKHR %3 "main" %8 %13
+OpEntryPoint ClosestHitKHR %3 "main" %9 %14 %20
 OpName %3 "main"
-OpName %6 ""
-OpName %8 "payload"
-OpName %11 ""
-OpName %13 "hit"
+OpName %7 ""
+OpName %9 "payload"
+OpName %12 ""
+OpName %14 "hit"
+OpDecorate %20 BuiltIn HitTriangleVertexPositionsKHR
 %1 = OpTypeVoid
 %2 = OpTypeFunction %1
 %5 = OpTypeInt 32 0
-%6 = OpTypeStruct %5
-%7 = OpTypePointer IncomingRayPayloadKHR %6
-%8 = OpVariable %7 IncomingRayPayloadKHR
-%9 = OpTypeFloat 32
-%10 = OpTypeVector %9 2
-%11 = OpTypeStruct %10
-%12 = OpTypePointer HitAttributeKHR %11
-%13 = OpVariable %12 HitAttributeKHR
-%14 = OpConstant %5 4294967295
-%15 = OpTypePointer IncomingRayPayloadKHR %5
-%17 = OpConstant %5 0
+%6 = OpTypeVector %5 4
+%7 = OpTypeStruct %6
+%8 = OpTypePointer IncomingRayPayloadKHR %7
+%9 = OpVariable %8 IncomingRayPayloadKHR
+%10 = OpTypeFloat 32
+%11 = OpTypeVector %10 2
+%12 = OpTypeStruct %11
+%13 = OpTypePointer HitAttributeKHR %12
+%14 = OpVariable %13 HitAttributeKHR
+%15 = OpConstant %5 3
+%16 = OpTypeVector %10 3
+%17 = OpTypeArray %16 %15
+%19 = OpTypePointer Input %17
+%20 = OpVariable %19 Input
+%24 = OpConstant %5 4294967295
+%34 = OpUndef %16
+%38 = OpUndef %6
+%42 = OpTypePointer IncomingRayPayloadKHR %6
+%44 = OpConstant %5 0
 %3 = OpFunction %1 None %2
 %4 = OpLabel
-OpBranch %18
-%18 = OpLabel
-%16 = OpInBoundsAccessChain %15 %8 %17
-OpStore %16 %14
+OpBranch %45
+%45 = OpLabel
+%18 = OpLoad %17 %20
+%21 = OpCompositeExtract %16 %18 0
+%22 = OpCompositeExtract %16 %18 1
+%23 = OpCompositeExtract %16 %18 2
+%25 = OpDot %10 %21 %23
+%26 = OpBitcast %5 %25
+%27 = OpCompositeExtract %10 %18 1 1
+%28 = OpBitcast %5 %27
+%30 = OpCompositeExtract %10 %18 0 2
+%31 = OpCompositeExtract %10 %18 0 1
+%32 = OpCompositeExtract %10 %18 0 0
+%29 = OpCompositeConstruct %16 %30 %31 %32
+%33 = OpVectorShuffle %16 %22 %34 0 2 1
+%35 = OpDot %10 %33 %29
+%36 = OpBitcast %5 %35
+%37 = OpCompositeInsert %6 %24 %38 0
+%39 = OpCompositeInsert %6 %26 %37 1
+%40 = OpCompositeInsert %6 %28 %39 2
+%41 = OpCompositeInsert %6 %36 %40 3
+%43 = OpInBoundsAccessChain %42 %9 %44
+OpStore %43 %41
 OpReturn
 OpFunctionEnd
 
