@@ -229,6 +229,15 @@ enum class ResourceKind : uint8_t
 	FeedbackTexture2DArray
 };
 
+// DXIL assigns preview operations a separate opcode table.
+enum class ExperimentalOp : unsigned
+{
+	ClusterID = 0x80000003u,
+	RayQuery_CandidateClusterID = 0x80000004u,
+	RayQuery_CommittedClusterID = 0x80000005u,
+	HitObject_ClusterID = 0x80000006u,
+};
+
 enum class Op : unsigned
 {
 	// Input output

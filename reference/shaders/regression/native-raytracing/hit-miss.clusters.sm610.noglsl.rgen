@@ -1,0 +1,81 @@
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 44
+; Schema: 0
+OpCapability Shader
+OpCapability UniformBufferArrayDynamicIndexing
+OpCapability SampledImageArrayDynamicIndexing
+OpCapability StorageBufferArrayDynamicIndexing
+OpCapability StorageImageArrayDynamicIndexing
+OpCapability ImageBuffer
+OpCapability RayTracingKHR
+OpCapability RuntimeDescriptorArray
+OpCapability UniformBufferArrayNonUniformIndexing
+OpCapability SampledImageArrayNonUniformIndexing
+OpCapability StorageBufferArrayNonUniformIndexing
+OpCapability StorageImageArrayNonUniformIndexing
+OpCapability VulkanMemoryModel
+OpCapability ShaderInvocationReorderEXT
+OpExtension "SPV_EXT_descriptor_indexing"
+OpExtension "SPV_EXT_shader_invocation_reorder"
+OpExtension "SPV_KHR_ray_tracing"
+OpMemoryModel Logical Vulkan
+OpEntryPoint RayGenerationKHR %3 "main" %8 %11
+OpName %3 "main"
+OpName %8 "output"
+OpDecorate %8 DescriptorSet 0
+OpDecorate %8 Binding 0
+OpDecorate %8 NonReadable
+OpDecorate %11 BuiltIn LaunchIdKHR
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeInt 32 0
+%6 = OpTypeImage %5 Buffer 0 0 0 2 R32ui
+%7 = OpTypePointer UniformConstant %6
+%8 = OpVariable %7 UniformConstant
+%9 = OpTypeVector %5 3
+%10 = OpTypePointer Input %9
+%11 = OpVariable %10 Input
+%12 = OpTypePointer Input %5
+%14 = OpConstant %5 0
+%16 = OpTypeFloat 32
+%18 = OpTypeHitObjectEXT
+%19 = OpTypePointer Function %18
+%21 = OpConstant %16 0
+%22 = OpConstant %16 1
+%23 = OpConstant %16 100
+%24 = OpTypeVector %16 3
+%28 = OpConstant %5 4294967295
+%29 = OpTypeVector %5 2
+%31 = OpUndef %29
+%35 = OpConstant %5 2
+%38 = OpTypeVector %5 4
+%42 = OpConstant %5 1
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+%20 = OpVariable %19 Function
+%27 = OpVariable %19 Function
+OpBranch %43
+%43 = OpLabel
+%13 = OpAccessChain %12 %11 %14
+%15 = OpLoad %5 %13
+%17 = OpConvertUToF %16 %15
+%25 = OpCompositeConstruct %24 %17 %21 %21
+%26 = OpCompositeConstruct %24 %21 %21 %22
+OpHitObjectRecordMissEXT %20 %14 %14 %25 %21 %26 %23
+OpHitObjectRecordEmptyEXT %27
+%30 = OpCompositeInsert %29 %28 %31 0
+%32 = OpCompositeInsert %29 %28 %30 1
+%33 = OpLoad %6 %8
+%34 = OpIMul %5 %15 %35
+%36 = OpCompositeExtract %5 %32 0
+%37 = OpCompositeExtract %5 %32 1
+%39 = OpCompositeConstruct %38 %36 %36 %36 %36
+OpImageWrite %33 %34 %39 NonPrivateTexel
+%40 = OpCompositeConstruct %38 %37 %37 %37 %37
+%41 = OpIAdd %5 %34 %42
+OpImageWrite %33 %41 %40 NonPrivateTexel
+OpReturn
+OpFunctionEnd
+

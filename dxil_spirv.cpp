@@ -183,6 +183,7 @@ static void print_help()
 	     "\t[--physical-address-descriptor-indexing <element stride> <element offset>]\n"
 	     "\t[--nvapi <register index> <register space>]\n"
 	     "\t[--ray-tracing-lss]\n"
+	     "\t[--ray-tracing-clusters]\n"
 	     "\t[--subgroup-partitioned-nv]\n"
 	     "\t[--dead-code-eliminate]\n"
 	     "\t[--propagate-precise]\n"
@@ -290,6 +291,7 @@ struct Arguments
 
 	bool nvapi = false;
 	bool ray_tracing_lss = false;
+	bool ray_tracing_clusters = false;
 	unsigned nvapi_register_index = 0;
 	unsigned nvapi_register_space = 0;
 
@@ -874,6 +876,7 @@ int main(int argc, char **argv)
 		args.nvapi_register_index = parser.next_uint();
 		args.nvapi_register_space = parser.next_uint();
 	});
+	cbs.add("--ray-tracing-clusters", [&](CLIParser &) { args.ray_tracing_clusters = true; });
 	cbs.add("--ray-tracing-lss", [&](CLIParser &) { args.ray_tracing_lss = true; });
 	cbs.add("--subgroup-partitioned-nv", [&](CLIParser &) {
 		args.subgroup_partitioned_nv = true;
@@ -1361,6 +1364,12 @@ int main(int argc, char **argv)
 		extn.register_index = args.nvapi_register_index;
 		extn.register_space = args.nvapi_register_space;
 		dxil_spv_converter_add_option(converter, &extn.base);
+	}
+	if (args.ray_tracing_clusters)
+	{
+		dxil_spv_option_ray_tracing_clusters clusters =
+			{{ DXIL_SPV_OPTION_RAY_TRACING_CLUSTERS }, DXIL_SPV_TRUE};
+		dxil_spv_converter_add_option(converter, &clusters.base);
 	}
 	if (args.ray_tracing_lss)
 	{

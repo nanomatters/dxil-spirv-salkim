@@ -963,6 +963,52 @@ bool emit_hit_object_get_value_instruction(Converter::Impl &impl, const llvm::Ca
 	return true;
 }
 
+bool emit_experimental_ray_tracing_instruction(Converter::Impl &impl, const llvm::CallInst *instruction,
+                                               DXIL::ExperimentalOp opcode)
+{
+	using Op = DXIL::ExperimentalOp;
+	auto &builder = impl.builder();
+	switch (opcode)
+	{
+	case Op::ClusterID:
+	case Op::RayQuery_CandidateClusterID:
+	case Op::RayQuery_CommittedClusterID:
+	case Op::HitObject_ClusterID:
+		if (!impl.options.supports_ray_tracing_clusters)
+		{
+			impl.rewrite_value(instruction, builder.makeUintConstant(UINT32_MAX));
+			return true;
+		}
+		if (opcode == Op::HitObject_ClusterID)
+		{
+			auto *hit = instruction->getOperand(1);
+			while (value_is_dx_op_instrinsic(hit, DXIL::Op::HitObject_SetShaderTableIndex))
+				hit = llvm::cast<llvm::CallInst>(hit)->getOperand(1);
+			if (value_is_dx_op_instrinsic(hit, DXIL::Op::HitObject_MakeNop) ||
+			    value_is_dx_op_instrinsic(hit, DXIL::Op::HitObject_MakeMiss))
+			{
+				impl.rewrite_value(instruction, builder.makeUintConstant(UINT32_MAX));
+				return true;
+			}
+
+			// NV cluster queries require a pointer to OpTypeHitObjectNV, while native DXIL uses EXT hit objects.
+			LOGE("Cannot query the cluster ID of an EXT hit object.\n");
+			return false;
+		}
+		builder.addExtension("SPV_NV_cluster_acceleration_structure");
+		builder.addCapability(spv::CapabilityRayTracingClusterAccelerationStructureNV);
+		if (opcode == Op::ClusterID)
+			return emit_ray_tracing_load_uint(impl, instruction, spv::BuiltInClusterIDNV);
+		return emit_ray_query_get_value_instruction(impl, instruction, spv::OpRayQueryGetClusterIdNV, 1,
+			opcode == Op::RayQuery_CandidateClusterID ? spv::RayQueryIntersectionRayQueryCandidateIntersectionKHR :
+			                                            spv::RayQueryIntersectionRayQueryCommittedIntersectionKHR);
+
+	default:
+		LOGE("Unimplemented experimental DXIL opcode %#x.\n", unsigned(opcode));
+		return false;
+	}
+}
+
 bool emit_hit_object_get_matrix_value_instruction(Converter::Impl &impl, const llvm::CallInst *instruction,
                                                   spv::Op opcode)
 {

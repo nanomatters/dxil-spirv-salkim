@@ -293,6 +293,7 @@ enum class Option : uint32_t
 	CooperativeMatrixMaintenance1Support = 58,
 	RayTracingLinearSweptSpheres = 59,
 	OpacityMicromapSupport = 60,
+	RayTracingClusters = 61,
 	Count
 };
 
@@ -1003,6 +1004,12 @@ struct OptionRayTracingLinearSweptSpheres : OptionBase
 	{
 	}
 
+	bool supported = false;
+};
+
+struct OptionRayTracingClusters : OptionBase
+{
+	OptionRayTracingClusters() : OptionBase(Option::RayTracingClusters) {}
 	bool supported = false;
 };
 
