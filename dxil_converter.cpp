@@ -8955,7 +8955,8 @@ void Converter::Impl::mark_used_value(const llvm::Value *value)
 	}
 }
 
-void Converter::Impl::mark_used_values(const llvm::Instruction *instruction)
+template <typename Func>
+static void for_each_input_value(const llvm::Instruction *instruction, const Func &func)
 {
 	if (auto *phi_inst = llvm::dyn_cast<llvm::PHINode>(instruction))
 	{
@@ -8964,28 +8965,33 @@ void Converter::Impl::mark_used_values(const llvm::Instruction *instruction)
 			auto *incoming = phi_inst->getIncomingValue(i);
 			// Ignore self-referential PHI. Someone else need to refer to us.
 			if (incoming != phi_inst)
-				mark_used_value(incoming);
+				func(incoming);
 		}
 	}
 	else if (const auto *ret_inst = llvm::dyn_cast<llvm::ReturnInst>(instruction))
 	{
 		if (ret_inst->getReturnValue())
-			mark_used_value(ret_inst->getReturnValue());
+			func(ret_inst->getReturnValue());
 	}
 	else if (const auto *cond_inst = llvm::dyn_cast<llvm::BranchInst>(instruction))
 	{
 		if (cond_inst->isConditional())
-			mark_used_value(cond_inst->getCondition());
+			func(cond_inst->getCondition());
 	}
 	else if (const auto *switch_inst = llvm::dyn_cast<llvm::SwitchInst>(instruction))
 	{
-		mark_used_value(switch_inst->getCondition());
+		func(switch_inst->getCondition());
 	}
 	else
 	{
 		for (unsigned i = 0, n = instruction->getNumOperands(); i < n; i++)
-			mark_used_value(instruction->getOperand(i));
+			func(instruction->getOperand(i));
 	}
+}
+
+void Converter::Impl::mark_used_values(const llvm::Instruction *instruction)
+{
+	for_each_input_value(instruction, [this](const llvm::Value *value) { mark_used_value(value); });
 }
 
 static bool instruction_is_precise_sensitive(const llvm::Instruction *value)
@@ -9113,6 +9119,7 @@ bool Converter::Impl::analyze_instructions(llvm::Function *func, const Vector<ll
 	// optimally implement the loads and stores. We need to do this late, because we depend on results
 	// of ExtractValue analysis.
 
+	const size_t previous_position_fetch_count = scalarized_triangle_positions.size();
 	if (func && options.propagate_precise && !options.force_precise)
 		propagate_precise(func);
 
@@ -9217,6 +9224,34 @@ bool Converter::Impl::analyze_instructions(llvm::Function *func, const Vector<ll
 		// Reset vendor tracking for every BB.
 		ags.reset();
 		nvapi.reset();
+	}
+
+	// DXIL returns nine scalars for three vertices. Keep the Vulkan array of vec3
+	// for component reads and vertex swizzles, including on GPUs without long vectors.
+	if (scalarized_triangle_positions.size() != previous_position_fetch_count)
+	{
+		auto classify_use = [this](const llvm::Instruction *inst) {
+			if (auto *extract = llvm::dyn_cast<llvm::ExtractElementInst>(inst))
+			{
+				auto *index = llvm::dyn_cast<llvm::ConstantInt>(extract->getIndexOperand());
+				if (index && index->getUniqueInteger().getZExtValue() < 9)
+					return;
+			}
+			else if (auto *shuffle = llvm::dyn_cast<llvm::ShuffleVectorInst>(inst))
+			{
+				if (llvm::isa<llvm::UndefValue>(shuffle->getOperand(1)))
+					return;
+			}
+			for_each_input_value(inst, [this](const llvm::Value *value) {
+				scalarized_triangle_positions.erase(value);
+			});
+		};
+		for (auto *bb : visit_order)
+		{
+			auto end = live_instructions_end(bb);
+			for (auto itr = bb->begin(); itr != end; ++itr)
+				classify_use(&*itr);
+		}
 	}
 
 	if (!analyze_hitobject_nv_phis(*this, visit_order))

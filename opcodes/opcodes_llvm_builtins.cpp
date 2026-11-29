@@ -2630,6 +2630,42 @@ bool emit_atomicrmw_instruction(Converter::Impl &impl, const llvm::AtomicRMWInst
 
 bool emit_shufflevector_instruction(Converter::Impl &impl, const llvm::ShuffleVectorInst *inst)
 {
+	const auto *vector = inst->getOperand(0);
+	const unsigned count = inst->getType()->getVectorNumElements();
+	if (vector->getType()->getVectorNumElements() == 9 && impl.scalarized_triangle_positions.count(vector))
+	{
+		const spv::Id positions = impl.get_id_for_value(vector);
+		const int first = inst->getMaskValue(0);
+		if (count == 3 && first >= 0 && first < 9 && first % 3 == 0 &&
+		    inst->getMaskValue(1) == first + 1 && inst->getMaskValue(2) == first + 2)
+		{
+			auto *vertex = impl.allocate(spv::OpCompositeExtract, inst);
+			vertex->add_id(positions);
+			vertex->add_literal(unsigned(first) / 3);
+			impl.add(vertex);
+			return true;
+		}
+
+		const auto scalar_type = impl.builder().makeFloatType(32);
+		auto *result = impl.allocate(spv::OpCompositeConstruct, inst);
+		for (unsigned i = 0; i < count; i++)
+		{
+			unsigned index = unsigned(inst->getMaskValue(i));
+			if (index < 9)
+			{
+				auto *component = impl.allocate(spv::OpCompositeExtract, scalar_type);
+				component->add_id(positions);
+				component->add_literal(index / 3);
+				component->add_literal(index % 3);
+				impl.add(component);
+				result->add_id(component->id);
+			}
+			else
+				result->add_id(impl.builder().createUndefinedConstant(scalar_type));
+		}
+		impl.add(result);
+		return true;
+	}
 	Operation *op = impl.allocate(spv::OpVectorShuffle, inst);
 
 	for (unsigned i = 0; i < 2; i++)
@@ -2650,8 +2686,15 @@ bool emit_extractelement_instruction(Converter::Impl &impl, const llvm::ExtractE
 	if (auto *constant_int = llvm::dyn_cast<llvm::ConstantInt>(inst->getIndexOperand()))
 	{
 		Operation *op = impl.allocate(spv::OpCompositeExtract, inst);
-		op->add_id(impl.get_id_for_value(inst->getVectorOperand()));
-		op->add_literal(uint32_t(constant_int->getUniqueInteger().getZExtValue()));
+		const auto *vector = inst->getVectorOperand();
+		uint32_t index = uint32_t(constant_int->getUniqueInteger().getZExtValue());
+		op->add_id(impl.get_id_for_value(vector));
+		if (vector->getType()->getVectorNumElements() == 9 && impl.scalarized_triangle_positions.count(vector))
+		{
+			op->add_literal(index / 3);
+			index %= 3;
+		}
+		op->add_literal(index);
 		impl.add(op);
 		id = op->id;
 	}

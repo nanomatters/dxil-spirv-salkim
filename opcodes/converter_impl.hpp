@@ -371,6 +371,7 @@ struct Converter::Impl
 		// If true, the composite was loaded as a vector, i.e. typed buffer or texture read.
 		bool forced_composite = true;
 	};
+	UnorderedSet<const llvm::Value *> scalarized_triangle_positions;
 	UnorderedMap<const llvm::Value *, CompositeMeta> llvm_composite_meta;
 	Vector<const llvm::Type *> llvm_dxil_op_fake_struct_types;
 

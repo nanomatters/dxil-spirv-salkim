@@ -1003,10 +1003,69 @@ bool emit_experimental_ray_tracing_instruction(Converter::Impl &impl, const llvm
 			opcode == Op::RayQuery_CandidateClusterID ? spv::RayQueryIntersectionRayQueryCandidateIntersectionKHR :
 			                                            spv::RayQueryIntersectionRayQueryCommittedIntersectionKHR);
 
+	case Op::TriangleObjectPosition:
+	case Op::RayQuery_CandidateTriangleObjectPosition:
+	case Op::RayQuery_CommittedTriangleObjectPosition:
+	case Op::HitObject_TriangleObjectPosition:
+		break;
 	default:
 		LOGE("Unimplemented experimental DXIL opcode %#x.\n", unsigned(opcode));
 		return false;
 	}
+
+	const auto f32 = builder.makeFloatType(32);
+	const auto vertices_type = builder.makeArrayType(builder.makeVectorType(f32, 3), builder.makeUintConstant(3), 0);
+	builder.addExtension("SPV_KHR_ray_tracing_position_fetch");
+	Operation *positions;
+	if (opcode == Op::TriangleObjectPosition)
+	{
+		builder.addCapability(spv::CapabilityRayTracingPositionFetchKHR);
+		positions = impl.allocate(spv::OpLoad, vertices_type);
+		positions->add_id(impl.spirv_module.get_builtin_shader_input(spv::BuiltInHitTriangleVertexPositionsKHR));
+	}
+	else if (opcode == Op::HitObject_TriangleObjectPosition)
+	{
+		builder.addCapability(spv::CapabilityRayTracingPositionFetchKHR);
+		builder.addExtension("SPV_EXT_shader_invocation_reorder");
+		builder.addCapability(spv::CapabilityShaderInvocationReorderEXT);
+		positions = impl.allocate(spv::OpHitObjectGetIntersectionTriangleVertexPositionsEXT, vertices_type);
+		positions->add_id(impl.get_id_for_value(instruction->getOperand(1)));
+	}
+	else
+	{
+		spv::Id query;
+		if (!build_ray_query_object(impl, instruction->getOperand(1), query))
+			return false;
+		builder.addCapability(spv::CapabilityRayQueryPositionFetchKHR);
+		positions = impl.allocate(spv::OpRayQueryGetIntersectionTriangleVertexPositionsKHR, vertices_type);
+		positions->add_id(query);
+		positions->add_id(builder.makeUintConstant(opcode == Op::RayQuery_CandidateTriangleObjectPosition ?
+			spv::RayQueryIntersectionRayQueryCandidateIntersectionKHR : spv::RayQueryIntersectionRayQueryCommittedIntersectionKHR));
+	}
+	impl.add(positions);
+
+	if (impl.scalarized_triangle_positions.count(instruction))
+	{
+		impl.rewrite_value(instruction, positions->id);
+		return true;
+	}
+
+	// DXIL flattens three object-space vertices into one nine-component vector.
+	auto *result = impl.allocate(spv::OpCompositeConstruct, instruction);
+	for (unsigned vertex = 0; vertex < 3; vertex++)
+	{
+		for (unsigned component = 0; component < 3; component++)
+		{
+			auto *value = impl.allocate(spv::OpCompositeExtract, f32);
+			value->add_id(positions->id);
+			value->add_literal(vertex);
+			value->add_literal(component);
+			impl.add(value);
+			result->add_id(value->id);
+		}
+	}
+	impl.add(result);
+	return true;
 }
 
 bool emit_hit_object_get_matrix_value_instruction(Converter::Impl &impl, const llvm::CallInst *instruction,
