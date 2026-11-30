@@ -21,10 +21,11 @@ static void check_at(bool condition, unsigned line)
 #define check(condition) check_at((condition), __LINE__)
 
 enum class IndexSource { Push, Inline, Record, Heap, Array };
+enum class ArrayIndex { Dynamic, Constant, SingleBinding };
 
 static void test_handle(DXIL::ResourceType resource_type, IndexSource source,
                         bool non_uniform, bool representative, bool qa, bool robustness, bool counter = false,
-                        bool offset_buffer = false)
+                        bool offset_buffer = false, ArrayIndex index_kind = ArrayIndex::Dynamic)
 {
 	llvm::LLVMContext context;
 	LLVMBCParser parser;
@@ -37,11 +38,12 @@ static void test_handle(DXIL::ResourceType resource_type, IndexSource source,
 	auto uint_type = builder.makeUintType(32);
 	auto *type = llvm::Type::getInt32Ty(context);
 	llvm::ConstantInt opcode(type, 57), resource_class(type, unsigned(resource_type)), range(type, 0);
-	llvm::ConstantInt uniform(type, non_uniform);
+	llvm::ConstantInt uniform(type, non_uniform), fixed_index(type, 3);
 	llvm::Argument index(type, 0, false);
+	llvm::Value *offset = index_kind == ArrayIndex::Constant ? static_cast<llvm::Value *>(&fixed_index) : &index;
 	llvm::FunctionType function(context, type, { type, type, type, type, type });
-	llvm::CallInst call(&function, nullptr, { &opcode, &resource_class, &range, &index, &uniform });
-	llvm::CallInst other_call(&function, nullptr, { &opcode, &resource_class, &range, &index, &uniform });
+	llvm::CallInst call(&function, nullptr, { &opcode, &resource_class, &range, offset, &uniform });
+	llvm::CallInst other_call(&function, nullptr, { &opcode, &resource_class, &range, offset, &uniform });
 
 	impl.srv_index_to_reference.resize(1);
 	impl.uav_index_to_reference.resize(1);
@@ -53,7 +55,7 @@ static void test_handle(DXIL::ResourceType resource_type, IndexSource source,
 	                  impl.cbv_index_to_reference[0];
 	reference.resource_kind = resource_type == DXIL::ResourceType::CBV ?
 	                          DXIL::ResourceKind::CBuffer : DXIL::ResourceKind::RawBuffer;
-	reference.base_resource_is_array = true;
+	reference.base_resource_is_array = index_kind != ArrayIndex::SingleBinding;
 	reference.bindless = source != IndexSource::Array;
 	reference.base_offset = source == IndexSource::Heap ? 0 : 5;
 	reference.push_constant_member = source == IndexSource::Heap ? UINT32_MAX : 0;
@@ -179,12 +181,15 @@ static void test_handle(DXIL::ResourceType resource_type, IndexSource source,
 		check(table_loads == unsigned(has_table));
 		if (offset_buffer)
 		{
-			bool divergent = non_uniform || source == IndexSource::Record;
-			check(bool(broadcast_index) == !divergent);
-			check(offset_index == (divergent ? common_index : broadcast_index));
+			bool divergent = (reference.base_resource_is_array && non_uniform) || source == IndexSource::Record;
+			bool expect_broadcast = !divergent && (qa || index_kind == ArrayIndex::Dynamic);
+			check(bool(broadcast_index) == expect_broadcast);
+			spv::Id index_before_broadcast = checked_indices.empty() ? common_index : checked_indices.back();
+			check(offset_index == (expect_broadcast ? broadcast_index : index_before_broadcast));
 		}
 		check(descriptor_chains == 4 + unsigned(counter));
-		check(additions == (has_table ? 2u : source == IndexSource::Array ? 1u : 0u));
+		unsigned table_additions = index_kind == ArrayIndex::Dynamic ? 2 : 1;
+		check(additions == (has_table ? table_additions : source == IndexSource::Array ? 1u : 0u));
 		check(checks == ((qa || robustness) && reference.bindless ? 4u + unsigned(counter) : 0u));
 		if (pass && source != IndexSource::Heap) check(common_index != previous_index);
 		previous_index = common_index;
@@ -202,7 +207,7 @@ static void test_handle(DXIL::ResourceType resource_type, IndexSource source,
 	}
 }
 
-static void test_rtas(bool local, bool non_uniform, bool force, bool constant_index)
+static void test_rtas(IndexSource source, bool non_uniform, bool force, bool constant_index)
 {
 	llvm::LLVMContext context;
 	LLVMBCParser parser;
@@ -229,7 +234,15 @@ static void test_rtas(bool local, bool non_uniform, bool force, bool constant_in
 	auto address = builder.makeVectorType(uint_type, 2);
 	reference.var_id = builder.createVariable(spv::StorageClassStorageBuffer,
 	    builder.makeStructType({ builder.makeRuntimeArray(address) }, "rtas"));
-	if (local)
+	if (source == IndexSource::Push)
+	{
+		reference.push_constant_member = 0;
+		reference.base_offset = 47;
+		impl.root_constant_num_words = 1;
+		impl.root_constant_id = builder.createVariable(spv::StorageClassPushConstant,
+		    builder.makeStructType({ uint_type }, "root"));
+	}
+	else if (source == IndexSource::Record)
 	{
 		reference.local_root_signature_entry = 0;
 		impl.local_root_signature.resize(1);
@@ -241,7 +254,7 @@ static void test_rtas(bool local, bool non_uniform, bool force, bool constant_in
 	unsigned broadcasts = 0;
 	for (auto *op : block)
 		broadcasts += op->op == spv::OpGroupNonUniformBroadcastFirst;
-	check(broadcasts == unsigned(!local && !non_uniform && !(force && !constant_index)));
+	check(broadcasts == unsigned(source != IndexSource::Record && !non_uniform && !force && !constant_index));
 }
 
 int main()
@@ -258,14 +271,16 @@ int main()
 	for (unsigned check_mode = 0; check_mode < 3; check_mode++)
 		test_handle(DXIL::ResourceType::UAV, source, non_uniform, false, check_mode == 1, check_mode == 2, true);
 	for (auto type : { DXIL::ResourceType::SRV, DXIL::ResourceType::UAV })
-	for (auto source : { IndexSource::Push, IndexSource::Record })
+	for (auto source : { IndexSource::Push, IndexSource::Inline, IndexSource::Record })
 	for (bool non_uniform : { false, true })
-		test_handle(type, source, non_uniform, false, false, false, false, true);
-	for (bool local : { false, true })
+	for (auto index : { ArrayIndex::Dynamic, ArrayIndex::Constant, ArrayIndex::SingleBinding })
+	for (bool qa : { false, true })
+		test_handle(type, source, non_uniform, false, qa, false, false, true, index);
+	for (auto source : { IndexSource::Push, IndexSource::Record, IndexSource::Heap })
 	for (bool non_uniform : { false, true })
 	for (bool force : { false, true })
 	for (bool constant_index : { false, true })
-		test_rtas(local, non_uniform, force, constant_index);
+		test_rtas(source, non_uniform, force, constant_index);
 	end_thread_allocator_context();
-	std::puts("228 descriptor-index cases passed.");
+	std::puts("Descriptor-index cases passed.");
 }

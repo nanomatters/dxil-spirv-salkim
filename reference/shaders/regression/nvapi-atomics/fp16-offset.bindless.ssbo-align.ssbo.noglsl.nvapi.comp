@@ -1,11 +1,10 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Unknown(30017); 21022
-; Bound: 125
+; Bound: 122
 ; Schema: 0
 OpCapability Shader
 OpCapability Float16
-OpCapability GroupNonUniformBallot
 OpCapability StorageBuffer16BitAccess
 OpCapability DenormPreserve
 OpCapability UntypedPointersKHR
@@ -18,7 +17,7 @@ OpExtension "SPV_KHR_float_controls"
 OpExtension "SPV_KHR_physical_storage_buffer"
 OpExtension "SPV_KHR_untyped_pointers"
 OpExtension "SPV_NV_shader_atomic_fp16_vector"
-%50 = OpExtInstImport "GLSL.std.450"
+%47 = OpExtInstImport "GLSL.std.450"
 OpMemoryModel PhysicalStorageBuffer64 Vulkan
 OpEntryPoint GLCompute %3 "main" %8 %13 %18 %23
 OpExecutionMode %3 LocalSize 32 1 1
@@ -29,9 +28,9 @@ OpName %8 "registers"
 OpName %11 "SSBO_Offsets"
 OpName %15 "SSBO"
 OpName %20 "SSBO"
-OpName %73 "ssbo"
-OpName %94 "ssbo"
-OpName %112 "ssbo"
+OpName %70 "ssbo"
+OpName %91 "ssbo"
+OpName %109 "ssbo"
 OpDecorate %6 Block
 OpMemberDecorate %6 0 Offset 0
 OpMemberDecorate %6 1 Offset 4
@@ -59,15 +58,15 @@ OpDecorate %20 Block
 OpDecorate %23 DescriptorSet 4
 OpDecorate %23 Binding 0
 OpDecorate %23 NonReadable
-OpDecorate %72 ArrayStride 4
-OpDecorate %73 Block
-OpMemberDecorate %73 0 Offset 0
-OpDecorate %93 ArrayStride 4
-OpDecorate %94 Block
-OpMemberDecorate %94 0 Offset 0
-OpDecorate %111 ArrayStride 4
-OpDecorate %112 Block
-OpMemberDecorate %112 0 Offset 0
+OpDecorate %69 ArrayStride 4
+OpDecorate %70 Block
+OpMemberDecorate %70 0 Offset 0
+OpDecorate %90 ArrayStride 4
+OpDecorate %91 Block
+OpMemberDecorate %91 0 Offset 0
+OpDecorate %108 ArrayStride 4
+OpDecorate %109 Block
+OpMemberDecorate %109 0 Offset 0
 %1 = OpTypeVoid
 %2 = OpTypeFunction %1
 %5 = OpTypeInt 32 0
@@ -93,107 +92,104 @@ OpMemberDecorate %112 0 Offset 0
 %26 = OpConstant %5 4
 %29 = OpConstant %5 1
 %30 = OpTypePointer StorageBuffer %20
-%33 = OpConstant %5 3
-%34 = OpTypePointer StorageBuffer %9
-%36 = OpConstant %5 0
-%39 = OpConstant %5 2
-%40 = OpConstantComposite %9 %39 %39
-%43 = OpTypePointer StorageBuffer %15
-%51 = OpTypeFloat 32
-%52 = OpConstant %51 46.5
-%54 = OpConstant %51 0
-%55 = OpTypeVector %51 2
-%58 = OpConstant %5 16
-%59 = OpConstant %51 45.5
-%63 = OpTypeFloat 16
-%64 = OpTypeVector %63 2
-%68 = OpTypeBool
-%71 = OpConstant %5 1073741820
-%72 = OpTypeRuntimeArray %64
-%73 = OpTypeStruct %72
-%74 = OpTypeUntypedPointerKHR StorageBuffer
-%78 = OpConstant %5 5
-%80 = OpConstant %5 100
-%86 = OpTypePointer StorageBuffer %5
-%93 = OpTypeRuntimeArray %64
-%94 = OpTypeStruct %93
-%99 = OpConstant %5 101
-%111 = OpTypeRuntimeArray %64
-%112 = OpTypeStruct %111
-%117 = OpConstant %5 102
+%32 = OpTypePointer StorageBuffer %9
+%34 = OpConstant %5 0
+%37 = OpConstant %5 2
+%38 = OpConstantComposite %9 %37 %37
+%41 = OpTypePointer StorageBuffer %15
+%48 = OpTypeFloat 32
+%49 = OpConstant %48 46.5
+%51 = OpConstant %48 0
+%52 = OpTypeVector %48 2
+%55 = OpConstant %5 16
+%56 = OpConstant %48 45.5
+%60 = OpTypeFloat 16
+%61 = OpTypeVector %60 2
+%65 = OpTypeBool
+%68 = OpConstant %5 1073741820
+%69 = OpTypeRuntimeArray %61
+%70 = OpTypeStruct %69
+%71 = OpTypeUntypedPointerKHR StorageBuffer
+%75 = OpConstant %5 5
+%77 = OpConstant %5 100
+%83 = OpTypePointer StorageBuffer %5
+%90 = OpTypeRuntimeArray %61
+%91 = OpTypeStruct %90
+%96 = OpConstant %5 101
+%108 = OpTypeRuntimeArray %61
+%109 = OpTypeStruct %108
+%114 = OpConstant %5 102
 %3 = OpFunction %1 None %2
 %4 = OpLabel
-OpBranch %124
-%124 = OpLabel
+OpBranch %121
+%121 = OpLabel
 %25 = OpAccessChain %24 %8 %26
 %27 = OpLoad %5 %25
 %28 = OpIAdd %5 %27 %29
 %31 = OpAccessChain %30 %23 %28
-%32 = OpGroupNonUniformBroadcastFirst %5 %33 %28
-%35 = OpAccessChain %34 %13 %36 %32
-%37 = OpLoad %9 %35
-%38 = OpShiftRightLogical %9 %37 %40
-%41 = OpAccessChain %24 %8 %26
-%42 = OpLoad %5 %41
-%44 = OpAccessChain %43 %18 %42
-%45 = OpGroupNonUniformBroadcastFirst %5 %33 %42
-%46 = OpAccessChain %34 %13 %36 %45
-%47 = OpLoad %9 %46
-%48 = OpShiftRightLogical %9 %47 %40
-%56 = OpCompositeConstruct %55 %52 %54
-%53 = OpExtInst %5 %50 PackHalf2x16 %56
-%57 = OpShiftLeftLogical %5 %53 %58
-%61 = OpCompositeConstruct %55 %59 %54
-%60 = OpExtInst %5 %50 PackHalf2x16 %61
-%62 = OpBitwiseOr %5 %57 %60
-%65 = OpCompositeExtract %5 %48 0
-%66 = OpCompositeExtract %5 %48 1
-%67 = OpIAdd %5 %39 %65
-%69 = OpULessThan %68 %39 %66
-%70 = OpSelect %5 %69 %67 %71
-%75 = OpUntypedAccessChainKHR %74 %73 %44 %36 %70
-%76 = OpBitcast %64 %62
-%77 = OpAtomicFAddEXT %64 %75 %78 %36 %76
-%79 = OpBitcast %5 %77
-%81 = OpCompositeExtract %5 %38 0
-%82 = OpCompositeExtract %5 %38 1
-%83 = OpIAdd %5 %80 %81
-%84 = OpULessThan %68 %80 %82
-%85 = OpSelect %5 %84 %83 %71
-%87 = OpAccessChain %86 %31 %36 %85
-OpStore %87 %79 NonPrivatePointer
-%88 = OpCompositeExtract %5 %48 0
-%89 = OpCompositeExtract %5 %48 1
-%90 = OpIAdd %5 %39 %88
-%91 = OpULessThan %68 %39 %89
-%92 = OpSelect %5 %91 %90 %71
-%95 = OpUntypedAccessChainKHR %74 %94 %44 %36 %92
-%96 = OpBitcast %64 %62
-%97 = OpAtomicFMinEXT %64 %95 %78 %36 %96
-%98 = OpBitcast %5 %97
-%100 = OpCompositeExtract %5 %38 0
-%101 = OpCompositeExtract %5 %38 1
-%102 = OpIAdd %5 %99 %100
-%103 = OpULessThan %68 %99 %101
-%104 = OpSelect %5 %103 %102 %71
-%105 = OpAccessChain %86 %31 %36 %104
-OpStore %105 %98 NonPrivatePointer
-%106 = OpCompositeExtract %5 %48 0
-%107 = OpCompositeExtract %5 %48 1
-%108 = OpIAdd %5 %39 %106
-%109 = OpULessThan %68 %39 %107
-%110 = OpSelect %5 %109 %108 %71
-%113 = OpUntypedAccessChainKHR %74 %112 %44 %36 %110
-%114 = OpBitcast %64 %62
-%115 = OpAtomicFMaxEXT %64 %113 %78 %36 %114
-%116 = OpBitcast %5 %115
-%118 = OpCompositeExtract %5 %38 0
-%119 = OpCompositeExtract %5 %38 1
-%120 = OpIAdd %5 %117 %118
-%121 = OpULessThan %68 %117 %119
-%122 = OpSelect %5 %121 %120 %71
-%123 = OpAccessChain %86 %31 %36 %122
-OpStore %123 %116 NonPrivatePointer
+%33 = OpAccessChain %32 %13 %34 %28
+%35 = OpLoad %9 %33
+%36 = OpShiftRightLogical %9 %35 %38
+%39 = OpAccessChain %24 %8 %26
+%40 = OpLoad %5 %39
+%42 = OpAccessChain %41 %18 %40
+%43 = OpAccessChain %32 %13 %34 %40
+%44 = OpLoad %9 %43
+%45 = OpShiftRightLogical %9 %44 %38
+%53 = OpCompositeConstruct %52 %49 %51
+%50 = OpExtInst %5 %47 PackHalf2x16 %53
+%54 = OpShiftLeftLogical %5 %50 %55
+%58 = OpCompositeConstruct %52 %56 %51
+%57 = OpExtInst %5 %47 PackHalf2x16 %58
+%59 = OpBitwiseOr %5 %54 %57
+%62 = OpCompositeExtract %5 %45 0
+%63 = OpCompositeExtract %5 %45 1
+%64 = OpIAdd %5 %37 %62
+%66 = OpULessThan %65 %37 %63
+%67 = OpSelect %5 %66 %64 %68
+%72 = OpUntypedAccessChainKHR %71 %70 %42 %34 %67
+%73 = OpBitcast %61 %59
+%74 = OpAtomicFAddEXT %61 %72 %75 %34 %73
+%76 = OpBitcast %5 %74
+%78 = OpCompositeExtract %5 %36 0
+%79 = OpCompositeExtract %5 %36 1
+%80 = OpIAdd %5 %77 %78
+%81 = OpULessThan %65 %77 %79
+%82 = OpSelect %5 %81 %80 %68
+%84 = OpAccessChain %83 %31 %34 %82
+OpStore %84 %76 NonPrivatePointer
+%85 = OpCompositeExtract %5 %45 0
+%86 = OpCompositeExtract %5 %45 1
+%87 = OpIAdd %5 %37 %85
+%88 = OpULessThan %65 %37 %86
+%89 = OpSelect %5 %88 %87 %68
+%92 = OpUntypedAccessChainKHR %71 %91 %42 %34 %89
+%93 = OpBitcast %61 %59
+%94 = OpAtomicFMinEXT %61 %92 %75 %34 %93
+%95 = OpBitcast %5 %94
+%97 = OpCompositeExtract %5 %36 0
+%98 = OpCompositeExtract %5 %36 1
+%99 = OpIAdd %5 %96 %97
+%100 = OpULessThan %65 %96 %98
+%101 = OpSelect %5 %100 %99 %68
+%102 = OpAccessChain %83 %31 %34 %101
+OpStore %102 %95 NonPrivatePointer
+%103 = OpCompositeExtract %5 %45 0
+%104 = OpCompositeExtract %5 %45 1
+%105 = OpIAdd %5 %37 %103
+%106 = OpULessThan %65 %37 %104
+%107 = OpSelect %5 %106 %105 %68
+%110 = OpUntypedAccessChainKHR %71 %109 %42 %34 %107
+%111 = OpBitcast %61 %59
+%112 = OpAtomicFMaxEXT %61 %110 %75 %34 %111
+%113 = OpBitcast %5 %112
+%115 = OpCompositeExtract %5 %36 0
+%116 = OpCompositeExtract %5 %36 1
+%117 = OpIAdd %5 %114 %115
+%118 = OpULessThan %65 %114 %116
+%119 = OpSelect %5 %118 %117 %68
+%120 = OpAccessChain %83 %31 %34 %119
+OpStore %120 %113 NonPrivatePointer
 OpReturn
 OpFunctionEnd
 
