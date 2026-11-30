@@ -1,0 +1,40 @@
+#define NV_SHADER_EXTN_SLOT u127
+#define NV_SHADER_EXTN_REGISTER_SPACE space0
+#include "nvHLSLExtns.h"
+
+RaytracingAccelerationStructure scene : register(t0);
+RWStructuredBuffer<float3> outputPositions : register(u0);
+RWStructuredBuffer<uint> results : register(u1);
+
+struct Payload { uint value; };
+
+[shader("raygeneration")]
+void main()
+{
+	uint i = DispatchRaysIndex().x;
+	RayDesc ray = { float3(i, 0, -1), 0, float3(0, 0, 1), 10 };
+	Payload payload = { 0 };
+	NvHitObject hit;
+	[branch]
+	if (i & 1)
+		hit = NvTraceRayHitObject(scene, 0, 255, 0, 1, 0, ray, payload);
+	else if (i & 2)
+		hit = NvMakeMiss(0, ray);
+	else
+		hit = NvMakeNop();
+
+	NvReorderThread(hit);
+	if (hit.IsHit())
+	{
+		float3x3 positions = hit.GetTriangleObjectPositions();
+		for (uint v = 0; v < 3; v++)
+			outputPositions[3 * i + v] = positions[v];
+		BuiltInTriangleIntersectionAttributes attr = hit.GetAttributes<BuiltInTriangleIntersectionAttributes>();
+		results[i] = asuint(attr.barycentrics.x) + hit.GetGeometryIndex();
+	}
+	NvInvokeHitObject(scene, hit, payload);
+
+	// A separate NV hit object may still use operations specific to that type.
+	NvHitObject other = NvTraceRayHitObject(scene, 0, 255, 0, 1, 0, ray, payload);
+	results[i + 1] = other.GetClusterID() + payload.value;
+}

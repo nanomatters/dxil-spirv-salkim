@@ -46,6 +46,39 @@ static void test_instance(bool custom_id, bool lss)
 	check(!impl.builder().hasCapability(spv::CapabilityRayTracingLinearSweptSpheresGeometryNV));
 }
 
+static void test_hit_object_position_fetch_types()
+{
+	llvm::LLVMContext context;
+	LLVMBCParser parser;
+	SPIRVModule module;
+	Converter::Impl impl(parser, nullptr, module);
+	Vector<Operation *> block;
+	impl.current_block = &block;
+	impl.options.nvapi.enabled = true;
+	auto *type = llvm::Type::getInt32Ty(context);
+	llvm::Argument traced(type, 0, false), independent(type, 1, false);
+	llvm::ConstantInt fetch(type, 99), cluster(type, 96);
+	auto &nvapi = impl.nvapi;
+	nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE] = &fetch;
+	nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U] = &traced;
+	check(nvapi.can_commit_opcode());
+	check(nvapi.commit_opcode(impl, true));
+	check(!analyze_hitobject_nv_phis(impl, {}));
+
+	nvapi.hit_object.parents.emplace(&traced, &traced);
+	nvapi.hit_object.parents.emplace(&independent, &independent);
+	check(analyze_hitobject_nv_phis(impl, {}));
+	check(nvapi.hit_object.ext_roots.count(&traced) == 1);
+	check(nvapi.hit_object.ext_roots.count(&independent) == 0);
+
+	nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE] = &cluster;
+	check(!nvapi.commit_opcode(impl, false));
+	check(block.empty());
+	nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U] = &independent;
+	check(nvapi.commit_opcode(impl, false));
+	check(block.size() == 1 && block[0]->op == spv::OpHitObjectGetClusterIdNV);
+}
+
 static void test_lss(unsigned opcode, bool supported, bool analysis,
                      spv::ExecutionModel stage, unsigned query_mode, unsigned flags_mode)
 {
@@ -421,6 +454,7 @@ static void test_lss_store_failure(bool raw, unsigned failure)
 int main()
 {
 	begin_thread_allocator_context();
+	test_hit_object_position_fetch_types();
 	for (bool raw : { false, true })
 	{
 		test_nvapi_store_failure(raw, false);
