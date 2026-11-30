@@ -71,9 +71,15 @@ static void test_hit_object_position_fetch_types()
 	check(nvapi.hit_object.ext_roots.count(&traced) == 1);
 	check(nvapi.hit_object.ext_roots.count(&independent) == 0);
 
+	impl.options.supports_ray_tracing_linear_swept_spheres = true;
+	for (unsigned op : { 96u, 111u, 115u })
+	{
+		llvm::ConstantInt query(type, op);
+		nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE] = &query;
+		check(!nvapi.commit_opcode(impl, false));
+		check(block.empty());
+	}
 	nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE] = &cluster;
-	check(!nvapi.commit_opcode(impl, false));
-	check(block.empty());
 	nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U] = &independent;
 	check(nvapi.commit_opcode(impl, false));
 	check(block.size() == 1 && block[0]->op == spv::OpHitObjectGetClusterIdNV);

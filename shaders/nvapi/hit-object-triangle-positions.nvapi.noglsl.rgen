@@ -6,7 +6,14 @@ RaytracingAccelerationStructure scene : register(t0);
 RWStructuredBuffer<float3> outputPositions : register(u0);
 RWStructuredBuffer<uint> results : register(u1);
 
+RWStructuredBuffer<uint3> missProperties : register(u2);
+
 struct Payload { uint value; };
+
+uint3 getMissProperties(NvHitObject hit)
+{
+	return uint3(hit.GetClusterID(), hit.IsSphereHit(), hit.IsLssHit());
+}
 
 [shader("raygeneration")]
 void main()
@@ -19,9 +26,15 @@ void main()
 	if (i & 1)
 		hit = NvTraceRayHitObject(scene, 0, 255, 0, 1, 0, ray, payload);
 	else if (i & 2)
+	{
 		hit = NvMakeMiss(0, ray);
+		missProperties[i] = getMissProperties(hit);
+	}
 	else
+	{
 		hit = NvMakeNop();
+		missProperties[i] = getMissProperties(hit);
+	}
 
 	NvReorderThread(hit);
 	if (hit.IsHit())
