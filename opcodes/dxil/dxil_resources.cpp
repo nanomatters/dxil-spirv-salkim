@@ -1354,6 +1354,26 @@ static spv::Id build_root_descriptor_load_physical_pointer(Converter::Impl &impl
 	return load_ptr->id;
 }
 
+static spv::Id scalarize_descriptor_index(Converter::Impl &impl, spv::Id index,
+                                          const llvm::Value *array_offset, bool non_uniform)
+{
+	if (non_uniform)
+		return index;
+
+	// Local table bases are already classified as non-uniform. For a global table
+	// only the array offset can vary, unless descriptor QA substitutes an index.
+	if (!impl.options.descriptor_qa_enabled && (!array_offset || value_is_statically_wave_uniform(impl, array_offset)))
+		return index;
+
+	auto &builder = impl.builder();
+	builder.addCapability(spv::CapabilityGroupNonUniformBallot);
+	auto *op = impl.allocate(spv::OpGroupNonUniformBroadcastFirst, builder.makeUintType(32));
+	op->add_id(builder.makeUintConstant(spv::ScopeSubgroup));
+	op->add_id(index);
+	impl.add(op);
+	return op->id;
+}
+
 static spv::Id build_load_physical_rtas(Converter::Impl &impl, const Converter::Impl::ResourceReference &reference,
                                         const llvm::Value *offset, bool non_uniform)
 {
@@ -1372,21 +1392,12 @@ static spv::Id build_load_physical_rtas(Converter::Impl &impl, const Converter::
 			               value_is_likely_non_uniform(impl, offset));
 		}
 
+		const auto *array_offset = reference.base_resource_is_array ? offset : nullptr;
 		spv::Id offset_id = build_bindless_heap_offset(impl, reference,
 		                                               DESCRIPTOR_QA_TYPE_RT_ACCELERATION_STRUCTURE_BIT |
 		                                               DESCRIPTOR_QA_TYPE_RAW_VA_BIT,
-		                                               reference.base_resource_is_array ? offset : nullptr);
-
-		if (!non_uniform)
-		{
-			builder.addCapability(spv::CapabilityGroupNonUniformBallot);
-			auto *broadcast_op = impl.allocate(spv::OpGroupNonUniformBroadcastFirst, builder.makeUintType(32));
-			broadcast_op->add_id(builder.makeUintConstant(spv::ScopeSubgroup));
-			broadcast_op->add_id(offset_id);
-			impl.add(broadcast_op);
-			offset_id = broadcast_op->id;
-		}
-
+		                                               array_offset);
+		offset_id = scalarize_descriptor_index(impl, offset_id, array_offset, non_uniform);
 		offset_id = build_physical_address_indexing_from_ssbo(impl, offset_id);
 
 		spv::Id uvec2_type = builder.makeVectorType(builder.makeUintType(32), 2);
@@ -1438,20 +1449,13 @@ static bool resource_is_physical_pointer(Converter::Impl &impl, const Converter:
 
 static spv::Id build_load_buffer_offset(Converter::Impl &impl, Converter::Impl::ResourceReference &reference,
                                         Converter::Impl::ResourceMeta &meta,
-                                        spv::Id offset_ssbo_id, spv::Id bindless_offset_id, bool non_uniform)
+                                        spv::Id offset_ssbo_id, spv::Id bindless_offset_id,
+                                        const llvm::Value *offset, bool non_uniform)
 {
 	auto &builder = impl.builder();
 
-	if (!non_uniform)
-	{
-		// Allow scalar load of the offset if possible.
-		Operation *scalar_op = impl.allocate(spv::OpGroupNonUniformBroadcastFirst, builder.makeUintType(32));
-		scalar_op->add_id(builder.makeUintConstant(spv::ScopeSubgroup));
-		scalar_op->add_id(bindless_offset_id);
-		impl.add(scalar_op);
-		bindless_offset_id = scalar_op->id;
-		builder.addCapability(spv::CapabilityGroupNonUniformBallot);
-	}
+	bindless_offset_id = scalarize_descriptor_index(impl, bindless_offset_id,
+	                                                reference.base_resource_is_array ? offset : nullptr, non_uniform);
 
 	bool untyped_buffer = meta.storage != spv::StorageClassUniformConstant &&
 	                      meta.kind != DXIL::ResourceKind::TypedBuffer;
@@ -1675,7 +1679,7 @@ static bool emit_create_handle(Converter::Impl &impl, const llvm::CallInst *inst
 			if (offset_buffer_id)
 			{
 				offset_id = build_load_buffer_offset(impl, reference, incoming_meta,
-				                                     offset_buffer_id, offset_id, is_non_uniform);
+					                                     offset_buffer_id, offset_id, instruction_offset, is_non_uniform);
 			}
 			else
 				offset_id = 0;
@@ -1797,7 +1801,7 @@ static bool emit_create_handle(Converter::Impl &impl, const llvm::CallInst *inst
 			if (offset_buffer_id)
 			{
 				offset_id = build_load_buffer_offset(impl, reference, incoming_meta,
-				                                     offset_buffer_id, offset_id, is_non_uniform);
+					                                     offset_buffer_id, offset_id, instruction_offset, is_non_uniform);
 			}
 			else
 				offset_id = 0;

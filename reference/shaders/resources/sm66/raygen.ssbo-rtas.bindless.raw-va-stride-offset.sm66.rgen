@@ -2,7 +2,6 @@
 #extension GL_EXT_ray_tracing : require
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_nonuniform_qualifier : require
-#extension GL_KHR_shader_subgroup_ballot : require
 
 struct _19
 {
@@ -37,8 +36,8 @@ layout(location = 1) rayPayloadEXT _23 _25;
 
 void main()
 {
-    traceRayEXT(accelerationStructureEXT(_13._m0[(4u * subgroupBroadcastFirst(registers._m0 + 30u)) + 3u]), 0u, 0u, 0u, 0u, 0u, vec3(1.0, 2.0, 3.0), 1.0, vec3(0.0, 0.0, 1.0), 4.0, 1);
-    traceRayEXT(accelerationStructureEXT(_13._m0[(4u * subgroupBroadcastFirst(registers._m0 + 30u)) + 3u]), 0u, 1u, 0u, 0u, 0u, vec3(1.0, 2.0, 3.0), 1.0, vec3(0.0, 0.0, 1.0), 4.0, 0);
+    traceRayEXT(accelerationStructureEXT(_13._m0[(4u * (registers._m0 + 30u)) + 3u]), 0u, 0u, 0u, 0u, 0u, vec3(1.0, 2.0, 3.0), 1.0, vec3(0.0, 0.0, 1.0), 4.0, 1);
+    traceRayEXT(accelerationStructureEXT(_13._m0[(4u * (registers._m0 + 30u)) + 3u]), 0u, 1u, 0u, 0u, 0u, vec3(1.0, 2.0, 3.0), 1.0, vec3(0.0, 0.0, 1.0), 4.0, 0);
     imageStore(_18[registers._m3 + 10u], ivec2(uvec2(0u)), vec4(_21._m0 + _25._m0.x, _21._m0 + _25._m0.y, _21._m0 + _25._m0.z, _21._m0 + _25._m0.w));
 }
 
@@ -48,7 +47,7 @@ void main()
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Unknown(30017); 21022
-; Bound: 86
+; Bound: 84
 ; Schema: 0
 OpCapability Shader
 OpCapability UniformBufferArrayDynamicIndexing
@@ -56,7 +55,6 @@ OpCapability SampledImageArrayDynamicIndexing
 OpCapability StorageBufferArrayDynamicIndexing
 OpCapability StorageImageArrayDynamicIndexing
 OpCapability StorageImageWriteWithoutFormat
-OpCapability GroupNonUniformBallot
 OpCapability RayTracingKHR
 OpCapability RuntimeDescriptorArray
 OpCapability UniformBufferArrayNonUniformIndexing
@@ -121,69 +119,67 @@ OpDecorate %18 NonReadable
 %26 = OpTypePointer PushConstant %5
 %28 = OpConstant %5 0
 %31 = OpConstant %5 30
-%33 = OpConstant %5 3
-%35 = OpConstant %5 4
-%37 = OpTypePointer StorageBuffer %9
-%40 = OpTypeAccelerationStructureKHR
-%42 = OpConstant %14 1
-%43 = OpConstant %14 0
-%44 = OpConstant %14 2
-%45 = OpConstant %14 3
-%46 = OpConstant %14 4
-%47 = OpTypeVector %14 3
-%50 = OpTypePointer RayPayloadKHR %22
-%66 = OpConstant %5 1
-%69 = OpTypePointer RayPayloadKHR %14
-%79 = OpConstant %5 10
-%80 = OpTypePointer UniformConstant %15
+%33 = OpConstant %5 4
+%35 = OpConstant %5 3
+%36 = OpTypePointer StorageBuffer %9
+%39 = OpTypeAccelerationStructureKHR
+%41 = OpConstant %14 1
+%42 = OpConstant %14 0
+%43 = OpConstant %14 2
+%44 = OpConstant %14 3
+%45 = OpConstant %14 4
+%46 = OpTypeVector %14 3
+%49 = OpTypePointer RayPayloadKHR %22
+%64 = OpConstant %5 1
+%67 = OpTypePointer RayPayloadKHR %14
+%77 = OpConstant %5 10
+%78 = OpTypePointer UniformConstant %15
 %3 = OpFunction %1 None %2
 %4 = OpLabel
-OpBranch %85
-%85 = OpLabel
+OpBranch %83
+%83 = OpLabel
 %27 = OpAccessChain %26 %8 %28
 %29 = OpLoad %5 %27
 %30 = OpIAdd %5 %29 %31
-%32 = OpGroupNonUniformBroadcastFirst %5 %33 %30
-%34 = OpIMul %5 %35 %32
-%36 = OpIAdd %5 %34 %33
-%38 = OpAccessChain %37 %13 %28 %36
-%39 = OpLoad %9 %38
-%41 = OpConvertUToAccelerationStructureKHR %40 %39
-%48 = OpCompositeConstruct %47 %42 %44 %45
-%49 = OpCompositeConstruct %47 %43 %43 %42
-OpTraceRayKHR %41 %28 %28 %28 %28 %28 %48 %42 %49 %46 %25
-%51 = OpInBoundsAccessChain %50 %25 %28
-%52 = OpLoad %22 %51
-%53 = OpCompositeExtract %14 %52 0
-%54 = OpCompositeExtract %14 %52 1
-%55 = OpCompositeExtract %14 %52 2
-%56 = OpCompositeExtract %14 %52 3
-%57 = OpAccessChain %26 %8 %28
-%58 = OpLoad %5 %57
-%59 = OpIAdd %5 %58 %31
-%60 = OpGroupNonUniformBroadcastFirst %5 %33 %59
-%61 = OpIMul %5 %35 %60
-%62 = OpIAdd %5 %61 %33
-%63 = OpAccessChain %37 %13 %28 %62
-%64 = OpLoad %9 %63
-%65 = OpConvertUToAccelerationStructureKHR %40 %64
-%67 = OpCompositeConstruct %47 %42 %44 %45
-%68 = OpCompositeConstruct %47 %43 %43 %42
-OpTraceRayKHR %65 %28 %66 %28 %28 %28 %67 %42 %68 %46 %21
-%70 = OpInBoundsAccessChain %69 %21 %28
-%71 = OpLoad %14 %70
-%72 = OpFAdd %14 %71 %53
-%73 = OpFAdd %14 %71 %54
-%74 = OpFAdd %14 %71 %55
-%75 = OpFAdd %14 %71 %56
-%76 = OpAccessChain %26 %8 %33
-%77 = OpLoad %5 %76
-%78 = OpIAdd %5 %77 %79
-%81 = OpAccessChain %80 %18 %78
-%82 = OpLoad %15 %81
-%83 = OpCompositeConstruct %9 %28 %28
-%84 = OpCompositeConstruct %22 %72 %73 %74 %75
-OpImageWrite %82 %83 %84 NonPrivateTexel
+%32 = OpIMul %5 %33 %30
+%34 = OpIAdd %5 %32 %35
+%37 = OpAccessChain %36 %13 %28 %34
+%38 = OpLoad %9 %37
+%40 = OpConvertUToAccelerationStructureKHR %39 %38
+%47 = OpCompositeConstruct %46 %41 %43 %44
+%48 = OpCompositeConstruct %46 %42 %42 %41
+OpTraceRayKHR %40 %28 %28 %28 %28 %28 %47 %41 %48 %45 %25
+%50 = OpInBoundsAccessChain %49 %25 %28
+%51 = OpLoad %22 %50
+%52 = OpCompositeExtract %14 %51 0
+%53 = OpCompositeExtract %14 %51 1
+%54 = OpCompositeExtract %14 %51 2
+%55 = OpCompositeExtract %14 %51 3
+%56 = OpAccessChain %26 %8 %28
+%57 = OpLoad %5 %56
+%58 = OpIAdd %5 %57 %31
+%59 = OpIMul %5 %33 %58
+%60 = OpIAdd %5 %59 %35
+%61 = OpAccessChain %36 %13 %28 %60
+%62 = OpLoad %9 %61
+%63 = OpConvertUToAccelerationStructureKHR %39 %62
+%65 = OpCompositeConstruct %46 %41 %43 %44
+%66 = OpCompositeConstruct %46 %42 %42 %41
+OpTraceRayKHR %63 %28 %64 %28 %28 %28 %65 %41 %66 %45 %21
+%68 = OpInBoundsAccessChain %67 %21 %28
+%69 = OpLoad %14 %68
+%70 = OpFAdd %14 %69 %52
+%71 = OpFAdd %14 %69 %53
+%72 = OpFAdd %14 %69 %54
+%73 = OpFAdd %14 %69 %55
+%74 = OpAccessChain %26 %8 %35
+%75 = OpLoad %5 %74
+%76 = OpIAdd %5 %75 %77
+%79 = OpAccessChain %78 %18 %76
+%80 = OpLoad %15 %79
+%81 = OpCompositeConstruct %9 %28 %28
+%82 = OpCompositeConstruct %22 %70 %71 %72 %73
+OpImageWrite %80 %81 %82 NonPrivateTexel
 OpReturn
 OpFunctionEnd
 #endif
