@@ -30,6 +30,7 @@ namespace dxil_spv
 bool emit_wave_is_first_lane_instruction(Converter::Impl &impl, const llvm::CallInst *instruction);
 bool emit_wave_builtin_instruction(spv::BuiltIn builtin, Converter::Impl &impl, const llvm::CallInst *instruction);
 bool emit_wave_boolean_instruction(spv::Op opcode, Converter::Impl &impl, const llvm::CallInst *instruction);
+spv::Id emit_wave_ballot(Converter::Impl &impl, spv::Id predicate, const llvm::CallInst *instruction = nullptr);
 bool emit_wave_ballot_instruction(Converter::Impl &impl, const llvm::CallInst *instruction);
 bool emit_wave_read_lane_first_instruction(Converter::Impl &impl, const llvm::CallInst *instruction);
 bool emit_wave_read_lane_at_instruction(Converter::Impl &impl, const llvm::CallInst *instruction);

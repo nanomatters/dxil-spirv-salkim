@@ -1,0 +1,113 @@
+#version 460
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+layout(local_size_x = 128, local_size_y = 1, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, std430) writeonly buffer SSBO
+{
+    uvec4 _m0[];
+} _10;
+
+void main()
+{
+    uint _15 = gl_SubgroupInvocationID & 31u;
+    uint _17 = _15 & 1u;
+    if (!(_17 == 0u))
+    {
+        uvec4 _27 = subgroupBallot(uint(_15 == 31u) != 0u);
+        uvec4 _37 = subgroupBallot(_17 == 0u);
+        _10._m0[gl_LocalInvocationIndex] = uvec4(_15, (_27[gl_SubgroupInvocationID >> 5u] != 0u) ? 4294967295u : 0u, (_37[gl_SubgroupInvocationID >> 5u] == 0u) ? 4294967295u : 0u, subgroupBallot(uint(_15 > 15u) != 0u)[gl_SubgroupInvocationID >> 5u]);
+    }
+}
+
+
+#if 0
+// SPIR-V disassembly
+// HeuristicWaveSizeMin(32)
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 58
+; Schema: 0
+OpCapability Shader
+OpCapability GroupNonUniform
+OpCapability GroupNonUniformBallot
+OpCapability VulkanMemoryModel
+OpMemoryModel Logical Vulkan
+OpEntryPoint GLCompute %3 "main" %10 %14 %22
+OpExecutionMode %3 LocalSize 128 1 1
+OpName %3 "main"
+OpName %8 "SSBO"
+OpDecorate %7 ArrayStride 16
+OpMemberDecorate %8 0 Offset 0
+OpDecorate %8 Block
+OpDecorate %10 DescriptorSet 0
+OpDecorate %10 Binding 0
+OpDecorate %10 NonReadable
+OpDecorate %14 BuiltIn SubgroupLocalInvocationId
+OpDecorate %22 BuiltIn LocalInvocationIndex
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeInt 32 0
+%6 = OpTypeVector %5 4
+%7 = OpTypeRuntimeArray %6
+%8 = OpTypeStruct %7
+%9 = OpTypePointer StorageBuffer %8
+%10 = OpVariable %9 StorageBuffer
+%13 = OpTypePointer Input %5
+%14 = OpVariable %13 Input
+%16 = OpConstant %5 31
+%18 = OpConstant %5 1
+%19 = OpTypeBool
+%21 = OpConstant %5 0
+%22 = OpVariable %13 Input
+%28 = OpConstant %5 3
+%31 = OpConstant %5 5
+%35 = OpConstant %5 4294967295
+%44 = OpConstant %5 15
+%52 = OpTypePointer StorageBuffer %6
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+OpBranch %54
+%54 = OpLabel
+%12 = OpLoad %5 %14
+%15 = OpBitwiseAnd %5 %12 %16
+%17 = OpBitwiseAnd %5 %15 %18
+%20 = OpIEqual %19 %17 %21
+OpSelectionMerge %56 None
+OpBranchConditional %20 %56 %55
+%55 = OpLabel
+%23 = OpLoad %5 %22
+%24 = OpIEqual %19 %15 %16
+%25 = OpSelect %5 %24 %18 %21
+%26 = OpINotEqual %19 %25 %21
+%27 = OpGroupNonUniformBallot %6 %28 %26
+%30 = OpLoad %5 %14
+%29 = OpShiftRightLogical %5 %30 %31
+%32 = OpVectorExtractDynamic %5 %27 %29
+%33 = OpINotEqual %19 %32 %21
+%34 = OpSelect %5 %33 %35 %21
+%36 = OpIEqual %19 %17 %21
+%37 = OpGroupNonUniformBallot %6 %28 %36
+%39 = OpLoad %5 %14
+%38 = OpShiftRightLogical %5 %39 %31
+%40 = OpVectorExtractDynamic %5 %37 %38
+%41 = OpIEqual %19 %40 %21
+%42 = OpSelect %5 %41 %35 %21
+%43 = OpUGreaterThan %19 %15 %44
+%45 = OpSelect %5 %43 %18 %21
+%46 = OpINotEqual %19 %45 %21
+%47 = OpGroupNonUniformBallot %6 %28 %46
+%49 = OpLoad %5 %14
+%48 = OpShiftRightLogical %5 %49 %31
+%50 = OpVectorExtractDynamic %5 %47 %48
+%51 = OpCompositeConstruct %6 %15 %34 %42 %50
+%53 = OpAccessChain %52 %10 %21 %23
+OpStore %53 %51 NonPrivatePointer
+OpBranch %56
+%56 = OpLabel
+OpBranch %57
+%57 = OpLabel
+OpReturn
+OpFunctionEnd
+#endif
