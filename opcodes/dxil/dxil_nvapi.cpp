@@ -190,7 +190,10 @@ void NVAPIState::notify_doorbell(Converter::Impl &impl, const llvm::CallInst *in
 			{
 				if (auto *c = llvm::dyn_cast<llvm::ConstantInt>(fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE]))
 				{
-					switch (uint32_t(c->getUniqueInteger().getZExtValue()))
+					auto opcode = uint32_t(c->getUniqueInteger().getZExtValue());
+					if (opcode == NV_EXTN_OP_HIT_OBJECT_MAKE_MISS || opcode == NV_EXTN_OP_HIT_OBJECT_MAKE_NOP)
+						hit_object.miss_or_empty.insert(instruction);
+					switch (opcode)
 					{
 					case NV_EXTN_OP_HIT_OBJECT_TRACE_RAY:
 					case NV_EXTN_OP_HIT_OBJECT_MAKE_HIT:
@@ -1789,6 +1792,19 @@ bool NVAPIState::commit_opcode(Converter::Impl &impl, bool analysis)
 	if (c != nullptr)
 	{
 		auto opcode = uint32_t(c->getUniqueInteger().getZExtValue());
+		// A miss can share storage with a later trace through a phi. Only fold
+		// queries on the original miss or empty value, before looking up that storage.
+		if ((opcode == NV_EXTN_OP_HIT_OBJECT_GET_CLUSTER_ID || opcode == NV_EXTN_OP_HIT_OBJECT_IS_SPHERE_HIT ||
+		     opcode == NV_EXTN_OP_HIT_OBJECT_IS_LSS_HIT) &&
+		    hit_object.miss_or_empty.count(fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U]))
+		{
+			num_expected_clock_outputs = 1;
+			if (!analysis)
+				fake_doorbell_outputs[0] = impl.builder().makeUintConstant(
+				    opcode == NV_EXTN_OP_HIT_OBJECT_GET_CLUSTER_ID ? UINT32_MAX : 0);
+			return true;
+		}
+
 		if ((opcode == NV_EXTN_OP_RT_LSS_OBJECT_POSITIONS_AND_RADII ||
 		     opcode == NV_EXTN_OP_RT_CANDIDATE_LSS_OBJECT_POSITIONS_AND_RADII ||
 		     opcode == NV_EXTN_OP_RT_COMMITTED_LSS_OBJECT_POSITIONS_AND_RADII ||

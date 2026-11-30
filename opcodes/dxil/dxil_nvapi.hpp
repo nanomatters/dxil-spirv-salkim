@@ -61,6 +61,7 @@ struct NVAPIState
 		// Only groups which fetch triangle positions need an EXT hit object.
 		Vector<const llvm::Value *> position_fetches;
 		UnorderedSet<const llvm::Value *> ext_roots;
+		UnorderedSet<const llvm::Value *> miss_or_empty;
 		Vector<std::pair<const llvm::Value *, const llvm::Value *>> attribute_outputs;
 		UnorderedMap<const llvm::Value *, const llvm::Value *> command_results;
 	} hit_object;
