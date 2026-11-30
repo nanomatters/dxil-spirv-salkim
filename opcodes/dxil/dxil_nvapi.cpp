@@ -141,12 +141,30 @@ static const llvm::Value *find_hit_object_nv_root(Converter::Impl &impl, const l
 	return root;
 }
 
+static bool uses_ext_hit_object(Converter::Impl &impl, const llvm::Value *value)
+{
+	auto &objects = impl.nvapi.hit_object;
+	return !objects.ext_roots.empty() && objects.parents.count(value) &&
+	       objects.ext_roots.count(find_hit_object_nv_root(impl, value));
+}
+
+static bool argument_uses_ext_hit_object(Converter::Impl &impl, unsigned index = NVAPI_ARGUMENT_SRC0U)
+{
+	return uses_ext_hit_object(impl, impl.nvapi.fake_doorbell_inputs[index]);
+}
+
 static spv::Id build_hit_object_nv(Converter::Impl &impl, const llvm::Value *instruction)
 {
 	auto *root = find_hit_object_nv_root(impl, instruction);
 	auto &variable = impl.nvapi.hit_object.variables[root];
 	if (!variable)
-		variable = impl.create_variable(spv::StorageClassFunction, impl.builder().makeHitObjectNVType());
+	{
+		auto &builder = impl.builder();
+		bool ext = impl.nvapi.hit_object.ext_roots.count(root) != 0;
+		builder.addExtension(ext ? "SPV_EXT_shader_invocation_reorder" : "SPV_NV_shader_invocation_reorder");
+		builder.addCapability(ext ? spv::CapabilityShaderInvocationReorderEXT : spv::CapabilityShaderInvocationReorderNV);
+		variable = impl.create_variable(spv::StorageClassFunction, ext ? builder.makeHitObjectType() : builder.makeHitObjectNVType());
+	}
 	return variable;
 }
 
@@ -680,9 +698,6 @@ static bool emit_nvapi_extn_op_hit_object_trace_ray(Converter::Impl &impl, const
 
 	auto &builder = impl.builder();
 
-	builder.addExtension("SPV_NV_shader_invocation_reorder");
-	builder.addCapability(spv::CapabilityShaderInvocationReorderNV);
-
 	spv::Id acceleration_structure = impl.get_id_for_value(instruction->getOperand(1));
 	spv::Id ray_flags = impl.get_ray_flags(instruction->getOperand(2));
 	spv::Id instance_inclusion_mask = impl.get_id_for_value(instruction->getOperand(3));
@@ -714,7 +729,7 @@ static bool emit_nvapi_extn_op_hit_object_trace_ray(Converter::Impl &impl, const
 
 	spv::Id variable = build_hit_object_nv(impl, hit_object);
 
-	auto op = impl.allocate(spv::OpHitObjectTraceRayNV);
+	auto op = impl.allocate(uses_ext_hit_object(impl, hit_object) ? spv::OpHitObjectTraceRayEXT : spv::OpHitObjectTraceRayNV);
 	op->add_id(variable);
 	op->add_id(acceleration_structure);
 	op->add_id(ray_flags);
@@ -756,12 +771,14 @@ static bool emit_nvapi_extn_op_hit_object_make_hit(Converter::Impl &impl, const 
 	}
 
 	auto *hit_object = impl.nvapi.fake_doorbell_intermediates[NVAPI_INTERMEDIATE_HANDLE_0];
+	if (uses_ext_hit_object(impl, hit_object))
+	{
+		LOGE("Cannot fetch triangle vertices from a group containing a manually constructed NVAPI hit.\n");
+		return false;
+	}
 	auto *attributes = impl.nvapi.fake_doorbell_intermediates[NVAPI_INTERMEDIATE_ATTRIBUTES];
 
 	auto &builder = impl.builder();
-
-	builder.addExtension("SPV_NV_shader_invocation_reorder");
-	builder.addCapability(spv::CapabilityShaderInvocationReorderNV);
 
 	spv::Id acceleration_structure = impl.get_id_for_value(instruction->getOperand(1));
 
@@ -832,17 +849,18 @@ static bool emit_nvapi_extn_op_hit_object_make_miss(Converter::Impl &impl)
 
 	auto &builder = impl.builder();
 
-	builder.addExtension("SPV_NV_shader_invocation_reorder");
-	builder.addCapability(spv::CapabilityShaderInvocationReorderNV);
-
 	spv::Id float32 = builder.makeFloatType(32);
 	spv::Id ray_origin_vec = impl.build_vector(float32, ray_origin, 3);
 	spv::Id ray_dir_vec = impl.build_vector(float32, ray_dir, 3);
 
-	spv::Id variable = build_hit_object_nv(impl, impl.nvapi.hit_object.command_results.at(impl.nvapi.doorbell));
+	auto *result = impl.nvapi.hit_object.command_results.at(impl.nvapi.doorbell);
+	spv::Id variable = build_hit_object_nv(impl, result);
 
-	auto op = impl.allocate(spv::OpHitObjectRecordMissNV);
+	bool ext = uses_ext_hit_object(impl, result);
+	auto op = impl.allocate(ext ? spv::OpHitObjectRecordMissEXT : spv::OpHitObjectRecordMissNV);
 	op->add_id(variable);
+	if (ext)
+		op->add_id(builder.makeUintConstant(0)); // NvMakeMiss does not supply ray flags.
 	op->add_id(index);
 	op->add_id(ray_origin_vec);
 	op->add_id(tmin);
@@ -865,18 +883,20 @@ static bool emit_nvapi_extn_op_hit_object_reorder_thread(Converter::Impl &impl)
 
 		auto &builder = impl.builder();
 
-		builder.addExtension("SPV_NV_shader_invocation_reorder");
-		builder.addCapability(spv::CapabilityShaderInvocationReorderNV);
-
 		Operation *op;
 
 		if (c->getUniqueInteger().getZExtValue())
 		{
-			op = impl.allocate(spv::OpReorderThreadWithHitObjectNV);
+			op = impl.allocate(argument_uses_ext_hit_object(impl, NVAPI_ARGUMENT_SRC0U + 1)
+			                   ? spv::OpReorderThreadWithHitObjectEXT : spv::OpReorderThreadWithHitObjectNV);
 			op->add_id(hit_object);
 		}
 		else
+		{
+			builder.addExtension("SPV_NV_shader_invocation_reorder");
+			builder.addCapability(spv::CapabilityShaderInvocationReorderNV);
 			op = impl.allocate(spv::OpReorderThreadWithHintNV);
+		}
 
 		op->add_id(hint);
 		op->add_id(bits);
@@ -900,7 +920,7 @@ static bool emit_nvapi_extn_op_hit_object_invoke(Converter::Impl &impl, const ll
 		? emit_temp_storage_copy(impl, ray_payload, spv::StorageClassRayPayloadKHR)
 		: impl.get_id_for_value(ray_payload);
 
-	auto *op = impl.allocate(spv::Op::OpHitObjectExecuteShaderNV);
+	auto *op = impl.allocate(argument_uses_ext_hit_object(impl) ? spv::OpHitObjectExecuteShaderEXT : spv::OpHitObjectExecuteShaderNV);
 	op->add_id(hit_object);
 	op->add_id(ray_payload_var_id);
 	impl.add(op);
@@ -916,20 +936,21 @@ static bool emit_nvapi_extn_op_hit_object_get_bool(Converter::Impl &impl, uint32
 	spv::Id hit_object = get_argument(impl, NVAPI_ARGUMENT_SRC0U + 0);
 
 	auto &builder = impl.builder();
+	bool ext = argument_uses_ext_hit_object(impl);
 	spv::Op op;
 
 	switch (opcode)
 	{
 	case NV_EXTN_OP_HIT_OBJECT_IS_MISS:
-		op = spv::OpHitObjectIsMissNV;
+		op = ext ? spv::OpHitObjectIsMissEXT : spv::OpHitObjectIsMissNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_IS_HIT:
-		op = spv::OpHitObjectIsHitNV;
+		op = ext ? spv::OpHitObjectIsHitEXT : spv::OpHitObjectIsHitNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_IS_NOP:
-		op = spv::OpHitObjectIsEmptyNV;
+		op = ext ? spv::OpHitObjectIsEmptyEXT : spv::OpHitObjectIsEmptyNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_IS_SPHERE_HIT:
@@ -967,32 +988,33 @@ static bool emit_nvapi_extn_op_hit_object_get_uint(Converter::Impl &impl, uint32
 	spv::Id hit_object = get_argument(impl, NVAPI_ARGUMENT_SRC0U + 0);
 
 	auto &builder = impl.builder();
+	bool ext = argument_uses_ext_hit_object(impl);
 	spv::Op op;
 
 	switch (opcode)
 	{
 	case NV_EXTN_OP_HIT_OBJECT_GET_INSTANCE_ID:
-		op = spv::OpHitObjectGetInstanceCustomIndexNV;
+		op = ext ? spv::OpHitObjectGetInstanceCustomIndexEXT : spv::OpHitObjectGetInstanceCustomIndexNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_GET_INSTANCE_INDEX:
-		op = spv::OpHitObjectGetInstanceIdNV;
+		op = ext ? spv::OpHitObjectGetInstanceIdEXT : spv::OpHitObjectGetInstanceIdNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_GET_PRIMITIVE_INDEX:
-		op = spv::OpHitObjectGetPrimitiveIndexNV;
+		op = ext ? spv::OpHitObjectGetPrimitiveIndexEXT : spv::OpHitObjectGetPrimitiveIndexNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_GET_GEOMETRY_INDEX:
-		op = spv::OpHitObjectGetGeometryIndexNV;
+		op = ext ? spv::OpHitObjectGetGeometryIndexEXT : spv::OpHitObjectGetGeometryIndexNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_GET_HIT_KIND:
-		op = spv::OpHitObjectGetHitKindNV;
+		op = ext ? spv::OpHitObjectGetHitKindEXT : spv::OpHitObjectGetHitKindNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_GET_SHADER_TABLE_INDEX:
-		op = spv::OpHitObjectGetShaderBindingTableRecordIndexNV;
+		op = ext ? spv::OpHitObjectGetShaderBindingTableRecordIndexEXT : spv::OpHitObjectGetShaderBindingTableRecordIndexNV;
 		break;
 
 	case NV_EXTN_OP_HIT_OBJECT_GET_CLUSTER_ID:
@@ -1025,7 +1047,9 @@ static bool emit_nvapi_extn_op_hit_object_get_ray_desc(Converter::Impl &impl)
 
 	auto o = 0;
 
-	for (auto op : { spv::OpHitObjectGetRayTMinNV, spv::OpHitObjectGetRayTMaxNV })
+	bool ext = argument_uses_ext_hit_object(impl);
+	for (auto op : { ext ? spv::OpHitObjectGetRayTMinEXT : spv::OpHitObjectGetRayTMinNV,
+	                 ext ? spv::OpHitObjectGetRayTMaxEXT : spv::OpHitObjectGetRayTMaxNV })
 	{
 		auto *get_op = impl.allocate(op, float32);
 		get_op->add_id(hit_object);
@@ -1038,7 +1062,8 @@ static bool emit_nvapi_extn_op_hit_object_get_ray_desc(Converter::Impl &impl)
 		impl.nvapi.fake_doorbell_outputs[o++] = bitcast_op->id;
 	}
 
-	for (auto op : { spv::OpHitObjectGetWorldRayOriginNV, spv::OpHitObjectGetWorldRayDirectionNV })
+	for (auto op : { ext ? spv::OpHitObjectGetWorldRayOriginEXT : spv::OpHitObjectGetWorldRayOriginNV,
+	                 ext ? spv::OpHitObjectGetWorldRayDirectionEXT : spv::OpHitObjectGetWorldRayDirectionNV })
 	{
 		auto *get_op = impl.allocate(op, vec3float32);
 		get_op->add_id(hit_object);
@@ -1068,12 +1093,13 @@ static bool emit_nvapi_extn_op_hit_object_get_attributes(Converter::Impl &impl, 
 
 	auto *attributes = instruction->getOperand(2);
 
+	bool ext = argument_uses_ext_hit_object(impl);
 	bool needs_temp_copy = impl.get_needs_temp_storage_copy(attributes);
 	spv::Id attributes_var_id = needs_temp_copy
-		? emit_temp_storage_copy(impl, attributes, spv::StorageClassHitObjectAttributeNV)
+		? emit_temp_storage_copy(impl, attributes, ext ? spv::StorageClassHitObjectAttributeEXT : spv::StorageClassHitObjectAttributeNV)
 		: impl.get_id_for_value(attributes);
 
-	auto op = impl.allocate(spv::OpHitObjectGetAttributesNV);
+	auto op = impl.allocate(ext ? spv::OpHitObjectGetAttributesEXT : spv::OpHitObjectGetAttributesNV);
 	op->add_id(hit_object);
 	op->add_id(attributes_var_id);
 	impl.add(op);
@@ -1093,7 +1119,9 @@ static bool emit_nvapi_extn_op_hit_object_load_local_root_table_constant(Convert
 
 	spv::Id uint32 = builder.makeUintType(32);
 
-	if (!impl.nvapi.hit_object.srb_ptr)
+	bool ext = argument_uses_ext_hit_object(impl);
+	auto &srb_ptr = impl.nvapi.hit_object.srb_ptr[ext];
+	if (!srb_ptr)
 	{
 		spv::Id srb_array = builder.makeRuntimeArray(uint32);
 		builder.addDecoration(srb_array, spv::DecorationArrayStride, sizeof(uint32_t));
@@ -1101,20 +1129,20 @@ static bool emit_nvapi_extn_op_hit_object_load_local_root_table_constant(Convert
 		spv::Id srb_struct = builder.makeStructType({ srb_array }, "HitObjectSRB");
 
 		builder.addDecoration(srb_struct, spv::DecorationBlock);
-		builder.addDecoration(srb_struct, spv::DecorationHitObjectShaderRecordBufferNV);
+		builder.addDecoration(srb_struct, ext ? spv::DecorationHitObjectShaderRecordBufferEXT : spv::DecorationHitObjectShaderRecordBufferNV);
 
 		builder.addMemberDecoration(srb_struct, 0, spv::DecorationOffset, 0);
 		builder.addMemberDecoration(srb_struct, 0, spv::DecorationNonWritable);
 
-		impl.nvapi.hit_object.srb_ptr = builder.makePointer(spv::StorageClassPhysicalStorageBuffer, srb_struct);
+		srb_ptr = builder.makePointer(spv::StorageClassPhysicalStorageBuffer, srb_struct);
 		impl.nvapi.hit_object.srb_member_ptr = builder.makePointer(spv::StorageClassPhysicalStorageBuffer, uint32);
 	}
 
-	auto *op = impl.allocate(spv::OpHitObjectGetShaderRecordBufferHandleNV, builder.makeVectorType(uint32, 2));
+	auto *op = impl.allocate(ext ? spv::OpHitObjectGetShaderRecordBufferHandleEXT : spv::OpHitObjectGetShaderRecordBufferHandleNV, builder.makeVectorType(uint32, 2));
 	op->add_id(hit_object);
 	impl.add(op);
 
-	auto *cast_op = impl.allocate(spv::OpBitcast, impl.nvapi.hit_object.srb_ptr);
+	auto *cast_op = impl.allocate(spv::OpBitcast, srb_ptr);
 	cast_op->add_id(op->id);
 	impl.add(cast_op);
 
@@ -1141,14 +1169,10 @@ static bool emit_nvapi_extn_op_hit_object_load_local_root_table_constant(Convert
 
 static bool emit_nvapi_extn_op_hit_object_make_nop(Converter::Impl &impl)
 {
-	auto &builder = impl.builder();
+	auto *result = impl.nvapi.hit_object.command_results.at(impl.nvapi.doorbell);
+	spv::Id variable = build_hit_object_nv(impl, result);
 
-	builder.addExtension("SPV_NV_shader_invocation_reorder");
-	builder.addCapability(spv::CapabilityShaderInvocationReorderNV);
-
-	spv::Id variable = build_hit_object_nv(impl, impl.nvapi.hit_object.command_results.at(impl.nvapi.doorbell));
-
-	auto op = impl.allocate(spv::OpHitObjectRecordEmptyNV);
+	auto op = impl.allocate(uses_ext_hit_object(impl, result) ? spv::OpHitObjectRecordEmptyEXT : spv::OpHitObjectRecordEmptyNV);
 	op->add_id(variable);
 	impl.add(op);
 
@@ -1233,7 +1257,7 @@ static void emit_nvapi_triangle_object_positions(Converter::Impl &impl, spv::Id 
 	}
 }
 
-static bool emit_nvapi_extn_op_rt_triangle_object_positions(Converter::Impl &impl)
+static bool emit_nvapi_extn_op_rt_triangle_object_positions(Converter::Impl &impl, spv::Id hit_object = 0)
 {
 	auto &builder = impl.builder();
 	auto float32 = builder.makeFloatType(32);
@@ -1243,8 +1267,9 @@ static bool emit_nvapi_extn_op_rt_triangle_object_positions(Converter::Impl &imp
 	builder.addExtension("SPV_KHR_ray_tracing_position_fetch");
 	builder.addCapability(spv::CapabilityRayTracingPositionFetchKHR);
 
-	auto *positions = impl.allocate(spv::OpLoad, array3vec3float32);
-	positions->add_id(impl.spirv_module.get_builtin_shader_input(spv::BuiltInHitTriangleVertexPositionsKHR));
+	auto *positions = impl.allocate(hit_object ? spv::OpHitObjectGetIntersectionTriangleVertexPositionsEXT : spv::OpLoad,
+	                                array3vec3float32);
+	positions->add_id(hit_object ? hit_object : impl.spirv_module.get_builtin_shader_input(spv::BuiltInHitTriangleVertexPositionsKHR));
 	impl.add(positions);
 
 	emit_nvapi_triangle_object_positions(impl, positions->id);
@@ -1697,6 +1722,7 @@ bool NVAPIState::can_commit_opcode()
 		case NV_EXTN_OP_HIT_OBJECT_GET_RAY_DESC:
 		case NV_EXTN_OP_HIT_OBJECT_GET_ATTRIBUTES:
 		case NV_EXTN_OP_HIT_OBJECT_GET_SHADER_TABLE_INDEX:
+		case NV_EXTN_OP_HIT_OBJECT_GET_TRIANGLE_OBJECT_POSITIONS:
 		case NV_EXTN_OP_HIT_OBJECT_GET_CLUSTER_ID:
 		case NV_EXTN_OP_HIT_OBJECT_GET_SPHERE_OBJECT_POSITION_AND_RADIUS:
 		case NV_EXTN_OP_HIT_OBJECT_GET_LSS_OBJECT_POSITIONS_AND_RADII:
@@ -1779,6 +1805,23 @@ bool NVAPIState::commit_opcode(Converter::Impl &impl, bool analysis)
 			return false;
 		}
 
+		if (!analysis && !hit_object.ext_roots.empty())
+		{
+			switch (opcode)
+			{
+			case NV_EXTN_OP_HIT_OBJECT_GET_CLUSTER_ID:
+			case NV_EXTN_OP_HIT_OBJECT_IS_SPHERE_HIT:
+			case NV_EXTN_OP_HIT_OBJECT_IS_LSS_HIT:
+			case NV_EXTN_OP_HIT_OBJECT_GET_SPHERE_OBJECT_POSITION_AND_RADIUS:
+			case NV_EXTN_OP_HIT_OBJECT_GET_LSS_OBJECT_POSITIONS_AND_RADII:
+				if (argument_uses_ext_hit_object(impl))
+				{
+					LOGE("NVAPI opcode %u requires an NV hit object, but this object also fetches triangle vertices.\n", opcode);
+					return false;
+				}
+				break;
+			}
+		}
 		switch (opcode)
 		{
 		case NV_EXTN_OP_SHFL:
@@ -1910,6 +1953,15 @@ bool NVAPIState::commit_opcode(Converter::Impl &impl, bool analysis)
 			impl.spirv_module.set_override_spirv_version(0x10400);
 			impl.nvapi.num_expected_clock_outputs = 1;
 			if (!analysis && !emit_nvapi_extn_op_rt_get_intersection_cluster_id(impl, spv::RayQueryIntersectionRayQueryCommittedIntersectionKHR))
+				return false;
+			break;
+
+		case NV_EXTN_OP_HIT_OBJECT_GET_TRIANGLE_OBJECT_POSITIONS:
+			impl.spirv_module.set_override_spirv_version(0x10400);
+			impl.nvapi.num_expected_clock_outputs = 9;
+			if (analysis)
+				hit_object.position_fetches.push_back(fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U]);
+			else if (!emit_nvapi_extn_op_rt_triangle_object_positions(impl, get_argument(impl, NVAPI_ARGUMENT_SRC0U)))
 				return false;
 			break;
 
@@ -2165,7 +2217,8 @@ bool analyze_nvapi_call_shader(Converter::Impl &impl, const llvm::CallInst *inst
 			mark_alloca_variable(impl, instruction->getOperand(2), spv::StorageClassHitObjectAttributeNV);
 			return true;
 		case NV_EXTN_OP_HIT_OBJECT_GET_ATTRIBUTES:
-			mark_alloca_variable(impl, instruction->getOperand(2), spv::StorageClassHitObjectAttributeNV);
+			impl.nvapi.hit_object.attribute_outputs.emplace_back(impl.nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U],
+			                                                    instruction->getOperand(2));
 			impl.nvapi.reset();
 			return true;
 		}
@@ -2509,6 +2562,22 @@ bool analyze_hitobject_nv_phis(Converter::Impl &impl, const Vector<llvm::BasicBl
 			}
 		}
 	}
+
+	auto &objects = impl.nvapi.hit_object;
+	for (auto *value : objects.position_fetches)
+	{
+		if (!parents.count(value))
+		{
+			LOGE("Unrecognized NVAPI hit object for triangle position fetch.\n");
+			return false;
+		}
+		objects.ext_roots.insert(find_hit_object_nv_root(impl, value));
+	}
+	objects.position_fetches.clear();
+	for (const auto &output : objects.attribute_outputs)
+		mark_alloca_variable(impl, output.second, uses_ext_hit_object(impl, output.first)
+		                                         ? spv::StorageClassHitObjectAttributeEXT : spv::StorageClassHitObjectAttributeNV);
+	objects.attribute_outputs.clear();
 
 	return true;
 }

@@ -50,7 +50,7 @@ struct NVAPIState
 
 	struct
 	{
-		spv::Id srb_ptr = 0;
+		spv::Id srb_ptr[2] = {};
 		spv::Id srb_member_ptr = 0;
 
 		// Workaround for the same issue as SM 6.9 HitObjects
@@ -58,6 +58,10 @@ struct NVAPIState
 		// Have producers and Phi nodes share opaque storage.
 		UnorderedMap<const llvm::Value *, const llvm::Value *> parents;
 		UnorderedMap<const llvm::Value *, spv::Id> variables;
+		// Only groups which fetch triangle positions need an EXT hit object.
+		Vector<const llvm::Value *> position_fetches;
+		UnorderedSet<const llvm::Value *> ext_roots;
+		Vector<std::pair<const llvm::Value *, const llvm::Value *>> attribute_outputs;
 		UnorderedMap<const llvm::Value *, const llvm::Value *> command_results;
 	} hit_object;
 
