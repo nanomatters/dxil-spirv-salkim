@@ -236,22 +236,24 @@ static spv::Id build_masked_ballot(Converter::Impl &impl, spv::Id input_value)
 	return is_active_ballot->id;
 }
 
-bool emit_wave_ballot_instruction(Converter::Impl &impl, const llvm::CallInst *instruction)
+spv::Id emit_wave_ballot(Converter::Impl &impl, spv::Id predicate, const llvm::CallInst *instruction)
 {
 	auto &builder = impl.builder();
-	spv::Id bool_value;
-
-	bool_value = impl.get_id_for_value(instruction->getOperand(1));
 	if (wave_op_needs_helper_lane_masking(impl))
-		bool_value = build_masked_ballot(impl, bool_value);
+		predicate = build_masked_ballot(impl, predicate);
 
-	auto *op = impl.allocate(spv::OpGroupNonUniformBallot, instruction,
-	                         builder.makeVectorType(builder.makeUintType(32), 4));
-	op->add_id(builder.makeUintConstant(spv::ScopeSubgroup));
-	op->add_id(bool_value);
-
+	auto type = builder.makeVectorType(builder.makeUintType(32), 4);
+	auto *op = instruction ? impl.allocate(spv::OpGroupNonUniformBallot, instruction, type) :
+	                         impl.allocate(spv::OpGroupNonUniformBallot, type);
+	op->add_ids({ builder.makeUintConstant(spv::ScopeSubgroup), predicate });
 	impl.add(op);
 	builder.addCapability(spv::CapabilityGroupNonUniformBallot);
+	return op->id;
+}
+
+bool emit_wave_ballot_instruction(Converter::Impl &impl, const llvm::CallInst *instruction)
+{
+	emit_wave_ballot(impl, impl.get_id_for_value(instruction->getOperand(1)), instruction);
 	return true;
 }
 

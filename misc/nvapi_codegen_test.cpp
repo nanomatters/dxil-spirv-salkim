@@ -23,6 +23,46 @@ static void check_at(bool result, unsigned line)
 }
 #define check(x) check_at((x), __LINE__)
 
+static void test_warp_widths()
+{
+	struct Range { unsigned lo, hi, shader, forced; bool supported; };
+	const Range ranges[] = {
+		{ 16, 32, 0, 0, false }, { 32, 32, 0, 0, true }, { 32, 64, 0, 0, true },
+		{ 64, 128, 0, 0, true }, { 128, 128, 0, 0, true }, { 32, 256, 0, 0, false },
+		{ 64, 32, 0, 0, false }, { 48, 64, 0, 0, false }, { 32, 48, 0, 0, false },
+		{ 32, 64, 16, 0, false }, { 32, 64, 64, 0, true },
+		{ 16, 64, 0, 32, true }, { 32, 64, 0, 16, false },
+	};
+	for (const auto &r : ranges)
+	for (unsigned opcode : { 5u, 6u, 7u, 8u })
+	for (bool analysis : { false, true })
+	{
+		llvm::LLVMContext context;
+		LLVMBCParser parser;
+		SPIRVModule module;
+		module.emit_entry_point(spv::ExecutionModelGLCompute, "main", false, spv::MemoryModelGLSL450);
+		Converter::Impl impl(parser, nullptr, module);
+		Vector<Operation *> block;
+		impl.current_block = &block;
+		impl.execution_model = spv::ExecutionModelGLCompute;
+		impl.options.subgroup_size.implementation_minimum = r.lo;
+		impl.options.subgroup_size.implementation_maximum = r.hi;
+		impl.options.force_subgroup_size = r.forced;
+		impl.execution_mode_meta.wave_size_min = r.shader;
+		auto type = llvm::Type::getInt32Ty(context);
+		llvm::ConstantInt op(type, opcode), one(type, 1);
+		impl.nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE] = &op;
+		check(impl.nvapi.can_commit_opcode() == (opcode == 8));
+		impl.nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U] = &one;
+		check(impl.nvapi.can_commit_opcode());
+		check(impl.nvapi.commit_opcode(impl, analysis) == r.supported);
+		check(impl.shader_analysis.require_subgroups == r.supported);
+		check(block.empty() == (!r.supported || analysis));
+		check(impl.builder().hasCapability(spv::CapabilityGroupNonUniformBallot) ==
+		      (r.supported && !analysis && opcode != 8));
+	}
+}
+
 static void test_instance(bool custom_id, bool lss)
 {
 	llvm::LLVMContext context;
@@ -460,6 +500,7 @@ static void test_lss_store_failure(bool raw, unsigned failure)
 int main()
 {
 	begin_thread_allocator_context();
+	test_warp_widths();
 	test_hit_object_position_fetch_types();
 	for (bool raw : { false, true })
 	{

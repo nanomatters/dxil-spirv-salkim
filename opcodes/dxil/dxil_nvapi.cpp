@@ -7,6 +7,7 @@
 #include "dxil_common.hpp"
 #include "dxil_buffer.hpp"
 #include "dxil_ray_tracing.hpp"
+#include "dxil_waveops.hpp"
 #include "opcodes/converter_impl.hpp"
 #include "logging.hpp"
 
@@ -248,6 +249,93 @@ static spv::Id get_argument_as_float(Converter::Impl &impl, uint32_t offset)
 	impl.add(bitcast_op);
 
 	return bitcast_op->id;
+}
+
+static spv::Id emit_nvapi_subgroup_lane(Converter::Impl &impl)
+{
+	auto *op = impl.allocate(spv::OpLoad, impl.builder().makeUintType(32));
+	auto builtin = spv::BuiltInSubgroupLocalInvocationId;
+	op->add_id(impl.spirv_module.get_builtin_shader_input(builtin));
+	if (impl.execution_mode_meta.memory_model == spv::MemoryModelVulkan &&
+	    impl.spirv_module.builtin_requires_volatile(builtin))
+		op->add_literal(spv::MemoryAccessVolatileMask);
+	impl.add(op);
+	return op->id;
+}
+
+static bool emit_nvapi_warp_op(Converter::Impl &impl, unsigned opcode, bool analysis)
+{
+	auto forced = impl.options.force_subgroup_size;
+	auto minimum = forced ? forced : impl.options.subgroup_size.implementation_minimum;
+	auto maximum = forced ? forced : impl.options.subgroup_size.implementation_maximum;
+	auto shader_min = impl.execution_mode_meta.wave_size_min;
+	if (minimum < 32 || maximum > 128 || minimum > maximum ||
+	    (minimum & (minimum - 1)) || (maximum & (maximum - 1)) ||
+	    (shader_min && (shader_min < 32 || shader_min > 128)))
+	{
+		LOGE("NVAPI warp operations require 32 to 128 subgroup lanes.\n");
+		return false;
+	}
+
+	impl.shader_analysis.require_subgroups = true;
+	impl.suggest_minimum_wave_size(32);
+	impl.nvapi.num_expected_clock_outputs = 1;
+	if (analysis)
+		return true;
+
+	auto &builder = impl.builder();
+	auto uint_type = builder.makeUintType(32);
+	auto &result = impl.nvapi.fake_doorbell_outputs[0];
+	if (opcode == NV_EXTN_OP_GET_LANE_ID)
+	{
+		result = emit_nvapi_subgroup_lane(impl);
+		if (maximum > 32)
+		{
+			auto *lane = impl.allocate(spv::OpBitwiseAnd, uint_type);
+			lane->add_ids({ result, builder.makeUintConstant(31) });
+			impl.add(lane);
+			result = lane->id;
+		}
+		return true;
+	}
+
+	// All succeeds if there are no active lanes with a false predicate.
+	auto zero = builder.makeUintConstant(0);
+	bool all = opcode == NV_EXTN_OP_VOTE_ALL;
+	auto *test = impl.allocate(all ? spv::OpIEqual : spv::OpINotEqual, builder.makeBoolType());
+	test->add_ids({ get_argument(impl, NVAPI_ARGUMENT_SRC0U), zero });
+	impl.add(test);
+	auto ballot = emit_wave_ballot(impl, test->id);
+	if (maximum == 32)
+	{
+		auto *word = impl.allocate(spv::OpCompositeExtract, uint_type);
+		word->add_id(ballot);
+		word->add_literal(0);
+		impl.add(word);
+		result = word->id;
+	}
+	else
+	{
+		// Each ballot word describes one independent NVIDIA warp.
+		auto *word = impl.allocate(spv::OpShiftRightLogical, uint_type);
+		word->add_ids({ emit_nvapi_subgroup_lane(impl), builder.makeUintConstant(5) });
+		impl.add(word);
+		auto *mask = impl.allocate(spv::OpVectorExtractDynamic, uint_type);
+		mask->add_ids({ ballot, word->id });
+		impl.add(mask);
+		result = mask->id;
+	}
+	if (opcode != NV_EXTN_OP_VOTE_BALLOT)
+	{
+		auto *pass = impl.allocate(all ? spv::OpIEqual : spv::OpINotEqual, builder.makeBoolType());
+		pass->add_ids({ result, zero });
+		impl.add(pass);
+		auto *value = impl.allocate(spv::OpSelect, uint_type);
+		value->add_ids({ pass->id, builder.makeUintConstant(UINT32_MAX), zero });
+		impl.add(value);
+		result = value->id;
+	}
+	return true;
 }
 
 static bool emit_nvapi_extn_op_shuffle(Converter::Impl &impl)
@@ -1657,6 +1745,14 @@ bool NVAPIState::can_commit_opcode()
 		auto opcode = uint32_t(c->getUniqueInteger().getZExtValue());
 		switch (opcode)
 		{
+		case NV_EXTN_OP_GET_LANE_ID:
+			return true;
+
+		case NV_EXTN_OP_VOTE_ALL:
+		case NV_EXTN_OP_VOTE_ANY:
+		case NV_EXTN_OP_VOTE_BALLOT:
+			return fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U] != nullptr;
+
 		case NV_EXTN_OP_SHFL:
 			return fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U + 0] != nullptr &&
 			       fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U + 1] != nullptr &&
@@ -1840,6 +1936,12 @@ bool NVAPIState::commit_opcode(Converter::Impl &impl, bool analysis)
 		}
 		switch (opcode)
 		{
+		case NV_EXTN_OP_VOTE_ALL:
+		case NV_EXTN_OP_VOTE_ANY:
+		case NV_EXTN_OP_VOTE_BALLOT:
+		case NV_EXTN_OP_GET_LANE_ID:
+			return emit_nvapi_warp_op(impl, opcode, analysis);
+
 		case NV_EXTN_OP_SHFL:
 			impl.nvapi.num_expected_clock_outputs = 1;
 			if (!analysis && !emit_nvapi_extn_op_shuffle(impl))
