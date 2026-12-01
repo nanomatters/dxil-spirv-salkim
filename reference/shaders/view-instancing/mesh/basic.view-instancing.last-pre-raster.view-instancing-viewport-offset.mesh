@@ -1,7 +1,5 @@
 #version 460
 #extension GL_EXT_mesh_shader : require
-#extension GL_KHR_shader_subgroup_basic : require
-#extension GL_KHR_shader_subgroup_ballot : require
 layout(local_size_x = 2, local_size_y = 3, local_size_z = 4) in;
 layout(max_vertices = 24, max_primitives = 8, triangles) out;
 
@@ -17,30 +15,26 @@ layout(location = 1) out float B[24];
 void main()
 {
     SetMeshOutputsEXT(24u, 8u);
-    if ((gl_NumSubgroups == 1u) && ((subgroupBroadcastFirst(24u) == 0u) || (subgroupBroadcastFirst(8u) == 0u)))
+    uint _36 = gl_LocalInvocationIndex + 0u;
+    if (_36 < 8u)
     {
-        return;
+        gl_MeshPrimitivesEXT[_36].gl_Layer = int(bitfieldExtract(ViewInstancingOffsets.ViewID_Layer, int(16u), int(16u)));
     }
-    uint _48 = gl_LocalInvocationIndex + 0u;
-    if (_48 < 8u)
+    uint _49 = gl_LocalInvocationIndex + 0u;
+    if (_49 < 8u)
     {
-        gl_MeshPrimitivesEXT[_48].gl_Layer = int(bitfieldExtract(ViewInstancingOffsets.ViewID_Layer, int(16u), int(16u)));
+        gl_MeshPrimitivesEXT[_49].gl_ViewportIndex = int(bitfieldExtract(ViewIDToViewport, int(bitfieldExtract(ViewInstancingOffsets.ViewID_Layer, int(0u), int(16u)) * 8u), int(8u)));
     }
-    uint _60 = gl_LocalInvocationIndex + 0u;
-    if (_60 < 8u)
-    {
-        gl_MeshPrimitivesEXT[_60].gl_ViewportIndex = int(bitfieldExtract(ViewIDToViewport, int(bitfieldExtract(ViewInstancingOffsets.ViewID_Layer, int(0u), int(16u)) * 8u), int(8u)));
-    }
-    float _63 = float(gl_LocalInvocationIndex);
-    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.x = _63;
-    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.y = _63;
-    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.z = _63;
-    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.w = _63;
+    float _52 = float(gl_LocalInvocationIndex);
+    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.x = _52;
+    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.y = _52;
+    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.z = _52;
+    gl_MeshVerticesEXT[gl_LocalInvocationIndex].gl_Position.w = _52;
     B[gl_LocalInvocationIndex] = float(gl_LocalInvocationIndex ^ 1u);
     if (gl_LocalInvocationIndex < 8u)
     {
-        uint _74 = gl_LocalInvocationIndex * 3u;
-        gl_PrimitiveTriangleIndicesEXT[gl_LocalInvocationIndex] = uvec3(_74, _74 + 1u, _74 + 2u);
+        uint _65 = gl_LocalInvocationIndex * 3u;
+        gl_PrimitiveTriangleIndicesEXT[gl_LocalInvocationIndex] = uvec3(_65, _65 + 1u, _65 + 2u);
     }
 }
 
@@ -50,20 +44,18 @@ void main()
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Unknown(30017); 21022
-; Bound: 90
+; Bound: 79
 ; Schema: 0
 OpCapability Shader
 OpCapability Geometry
 OpCapability MultiViewport
-OpCapability GroupNonUniform
-OpCapability GroupNonUniformBallot
 OpCapability ShaderViewportIndexLayerEXT
 OpCapability MeshShadingEXT
 OpCapability VulkanMemoryModel
 OpExtension "SPV_EXT_mesh_shader"
 OpExtension "SPV_EXT_shader_viewport_index_layer"
 OpMemoryModel Logical Vulkan
-OpEntryPoint MeshEXT %3 "main" %11 %14 %19 %21 %23 %38 %46 %58
+OpEntryPoint MeshEXT %3 "main" %11 %14 %19 %21 %25 %34 %47
 OpExecutionMode %3 OutputVertices 24
 OpExecutionMode %3 OutputPrimitivesEXT 8
 OpExecutionMode %3 OutputTrianglesEXT
@@ -72,24 +64,23 @@ OpName %3 "main"
 OpName %11 "SV_Position"
 OpName %14 "B"
 OpName %19 "indices"
-OpName %36 "ViewInstancingOffsetsUBO"
-OpMemberName %36 0 "ViewID_Layer"
-OpName %38 "ViewInstancingOffsets"
-OpName %55 "ViewIDToViewport"
+OpName %23 "ViewInstancingOffsetsUBO"
+OpMemberName %23 0 "ViewID_Layer"
+OpName %25 "ViewInstancingOffsets"
+OpName %44 "ViewIDToViewport"
 OpDecorate %11 BuiltIn Position
 OpDecorate %14 Location 1
 OpDecorate %19 BuiltIn PrimitiveTriangleIndicesEXT
 OpDecorate %21 BuiltIn LocalInvocationIndex
-OpDecorate %23 BuiltIn NumSubgroups
-OpDecorate %36 Block
-OpMemberDecorate %36 0 Offset 0
-OpDecorate %38 DescriptorSet 10
-OpDecorate %38 Binding 22
-OpDecorate %46 BuiltIn Layer
-OpDecorate %46 PerPrimitiveEXT
-OpDecorate %55 SpecId 1001
-OpDecorate %58 BuiltIn ViewportIndex
-OpDecorate %58 PerPrimitiveEXT
+OpDecorate %23 Block
+OpMemberDecorate %23 0 Offset 0
+OpDecorate %25 DescriptorSet 10
+OpDecorate %25 Binding 22
+OpDecorate %34 BuiltIn Layer
+OpDecorate %34 PerPrimitiveEXT
+OpDecorate %44 SpecId 1001
+OpDecorate %47 BuiltIn ViewportIndex
+OpDecorate %47 PerPrimitiveEXT
 %1 = OpTypeVoid
 %2 = OpTypeFunction %1
 %5 = OpTypeFloat 32
@@ -109,99 +100,85 @@ OpDecorate %58 PerPrimitiveEXT
 %19 = OpVariable %18 Output
 %20 = OpTypePointer Input %7
 %21 = OpVariable %20 Input
-%23 = OpVariable %20 Input
-%25 = OpTypeBool
-%27 = OpConstant %7 1
-%29 = OpConstant %7 3
-%32 = OpConstant %7 0
-%36 = OpTypeStruct %7
-%37 = OpTypePointer Uniform %36
-%38 = OpVariable %37 Uniform
-%39 = OpTypePointer Uniform %7
-%43 = OpConstant %7 16
-%44 = OpTypeArray %7 %15
-%45 = OpTypePointer Output %44
-%46 = OpVariable %45 Output
-%50 = OpTypePointer Output %7
-%55 = OpSpecConstant %7 0
-%58 = OpVariable %45 Output
-%64 = OpTypePointer Output %5
-%68 = OpConstant %7 2
-%78 = OpTypePointer Output %16
+%23 = OpTypeStruct %7
+%24 = OpTypePointer Uniform %23
+%25 = OpVariable %24 Uniform
+%26 = OpTypePointer Uniform %7
+%28 = OpConstant %7 0
+%31 = OpConstant %7 16
+%32 = OpTypeArray %7 %15
+%33 = OpTypePointer Output %32
+%34 = OpVariable %33 Output
+%37 = OpTypeBool
+%39 = OpTypePointer Output %7
+%44 = OpSpecConstant %7 0
+%47 = OpVariable %33 Output
+%53 = OpTypePointer Output %5
+%56 = OpConstant %7 1
+%58 = OpConstant %7 2
+%60 = OpConstant %7 3
+%69 = OpTypePointer Output %16
 %3 = OpFunction %1 None %2
 %4 = OpLabel
-OpBranch %80
-%80 = OpLabel
+OpBranch %71
+%71 = OpLabel
 %22 = OpLoad %7 %21
 OpSetMeshOutputsEXT %8 %15
-%24 = OpLoad %7 %23
-%26 = OpIEqual %25 %24 %27
-%28 = OpGroupNonUniformBroadcastFirst %7 %29 %8
-%30 = OpGroupNonUniformBroadcastFirst %7 %29 %15
-%31 = OpIEqual %25 %28 %32
-%33 = OpIEqual %25 %30 %32
-%34 = OpLogicalOr %25 %31 %33
-%35 = OpLogicalAnd %25 %26 %34
-OpSelectionMerge %85 None
-OpBranchConditional %35 %84 %85
-%84 = OpLabel
-OpReturn
-%85 = OpLabel
-%40 = OpAccessChain %39 %38 %32
-%41 = OpLoad %7 %40
-%42 = OpBitFieldUExtract %7 %41 %43 %43
-%47 = OpLoad %7 %21
-%48 = OpIAdd %7 %47 %32
-%49 = OpULessThan %25 %48 %15
-%51 = OpAccessChain %50 %46 %48
-OpSelectionMerge %87 None
-OpBranchConditional %49 %86 %87
-%86 = OpLabel
-OpStore %51 %42
-OpBranch %87
-%87 = OpLabel
-%52 = OpAccessChain %39 %38 %32
-%53 = OpLoad %7 %52
-%54 = OpBitFieldUExtract %7 %53 %32 %43
-%56 = OpIMul %7 %54 %15
-%57 = OpBitFieldUExtract %7 %55 %56 %15
-%59 = OpLoad %7 %21
-%60 = OpIAdd %7 %59 %32
-%61 = OpULessThan %25 %60 %15
-%62 = OpAccessChain %50 %58 %60
-OpSelectionMerge %89 None
-OpBranchConditional %61 %88 %89
-%88 = OpLabel
-OpStore %62 %57
-OpBranch %89
-%89 = OpLabel
-%63 = OpConvertUToF %5 %22
-%65 = OpAccessChain %64 %11 %22 %32
-OpStore %65 %63
-%66 = OpAccessChain %64 %11 %22 %27
-OpStore %66 %63
-%67 = OpAccessChain %64 %11 %22 %68
-OpStore %67 %63
-%69 = OpAccessChain %64 %11 %22 %29
-OpStore %69 %63
-%70 = OpBitwiseXor %7 %22 %27
-%71 = OpConvertUToF %5 %70
-%72 = OpAccessChain %64 %14 %22
-OpStore %72 %71
-%73 = OpULessThan %25 %22 %15
-OpSelectionMerge %82 None
-OpBranchConditional %73 %81 %82
-%81 = OpLabel
-%74 = OpIMul %7 %22 %29
-%75 = OpIAdd %7 %74 %27
-%76 = OpIAdd %7 %74 %68
-%77 = OpCompositeConstruct %16 %74 %75 %76
-%79 = OpAccessChain %78 %19 %22
-OpStore %79 %77
-OpBranch %82
-%82 = OpLabel
-OpBranch %83
-%83 = OpLabel
+%27 = OpAccessChain %26 %25 %28
+%29 = OpLoad %7 %27
+%30 = OpBitFieldUExtract %7 %29 %31 %31
+%35 = OpLoad %7 %21
+%36 = OpIAdd %7 %35 %28
+%38 = OpULessThan %37 %36 %15
+%40 = OpAccessChain %39 %34 %36
+OpSelectionMerge %76 None
+OpBranchConditional %38 %75 %76
+%75 = OpLabel
+OpStore %40 %30
+OpBranch %76
+%76 = OpLabel
+%41 = OpAccessChain %26 %25 %28
+%42 = OpLoad %7 %41
+%43 = OpBitFieldUExtract %7 %42 %28 %31
+%45 = OpIMul %7 %43 %15
+%46 = OpBitFieldUExtract %7 %44 %45 %15
+%48 = OpLoad %7 %21
+%49 = OpIAdd %7 %48 %28
+%50 = OpULessThan %37 %49 %15
+%51 = OpAccessChain %39 %47 %49
+OpSelectionMerge %78 None
+OpBranchConditional %50 %77 %78
+%77 = OpLabel
+OpStore %51 %46
+OpBranch %78
+%78 = OpLabel
+%52 = OpConvertUToF %5 %22
+%54 = OpAccessChain %53 %11 %22 %28
+OpStore %54 %52
+%55 = OpAccessChain %53 %11 %22 %56
+OpStore %55 %52
+%57 = OpAccessChain %53 %11 %22 %58
+OpStore %57 %52
+%59 = OpAccessChain %53 %11 %22 %60
+OpStore %59 %52
+%61 = OpBitwiseXor %7 %22 %56
+%62 = OpConvertUToF %5 %61
+%63 = OpAccessChain %53 %14 %22
+OpStore %63 %62
+%64 = OpULessThan %37 %22 %15
+OpSelectionMerge %73 None
+OpBranchConditional %64 %72 %73
+%72 = OpLabel
+%65 = OpIMul %7 %22 %60
+%66 = OpIAdd %7 %65 %56
+%67 = OpIAdd %7 %65 %58
+%68 = OpCompositeConstruct %16 %65 %66 %67
+%70 = OpAccessChain %69 %19 %22
+OpStore %70 %68
+OpBranch %73
+%73 = OpLabel
+OpBranch %74
+%74 = OpLabel
 OpReturn
 OpFunctionEnd
 #endif

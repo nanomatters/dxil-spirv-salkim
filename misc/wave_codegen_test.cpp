@@ -3,6 +3,7 @@
  */
 
 #include "opcodes/converter_impl.hpp"
+#include "opcodes/dxil/dxil_mesh.hpp"
 #include "opcodes/dxil/dxil_waveops.hpp"
 #include "context.hpp"
 #include <cstdio>
@@ -62,6 +63,64 @@ static void test_neutral_value(unsigned width, unsigned lanes, bool native, bool
 	check(select->argument(1) == neutral);
 	check(builder.getTypeId(neutral) == select->type_id);
 	check(block.back()->argument(2) == select->id);
+}
+
+// A negative input denotes a runtime count. A missing output forces its effective count to zero.
+static void test_mesh_output_guard(int vertices, int primitives, unsigned expected_broadcasts,
+                                   bool expect_guard, bool side_effects = false, bool has_vertex_output = true)
+{
+	llvm::LLVMContext context;
+	LLVMBCParser parser;
+	SPIRVModule module;
+	Converter::Impl impl(parser, nullptr, module);
+	Vector<Operation *> block;
+	impl.current_block = &block;
+	impl.execution_model = spv::ExecutionModelMeshEXT;
+	module.emit_entry_point(impl.execution_model, "main", false, spv::MemoryModelGLSL450);
+	impl.execution_mode_meta.stage_output_num_vertex = has_vertex_output ? 32 : 0;
+	impl.execution_mode_meta.stage_output_num_primitive = 32;
+	impl.shader_analysis.has_side_effects = side_effects;
+
+	auto *type = llvm::Type::getInt32Ty(context);
+	llvm::ConstantInt opcode(type, unsigned(DXIL::Op::SetMeshOutputCounts));
+	llvm::ConstantInt fixed_vertices(type, vertices), fixed_primitives(type, primitives);
+	llvm::Argument dynamic_vertices(type, 0, false), dynamic_primitives(type, 1, false);
+	llvm::Value *v = vertices < 0 ? static_cast<llvm::Value *>(&dynamic_vertices) : &fixed_vertices;
+	llvm::Value *p = primitives < 0 ? static_cast<llvm::Value *>(&dynamic_primitives) : &fixed_primitives;
+	llvm::FunctionType fn(context, llvm::Type::getVoidTy(context), { type, type, type });
+	llvm::CallInst call(&fn, nullptr, { &opcode, v, p });
+	check(emit_set_mesh_output_counts_instruction(impl, &call));
+	check(block.front()->op == spv::OpSetMeshOutputsEXT);
+	auto &builder = impl.builder();
+	check(block.front()->argument(0) == (has_vertex_output ? impl.get_id_for_value(v) : builder.makeUintConstant(0)));
+	check(block.front()->argument(1) == impl.get_id_for_value(p));
+
+	unsigned broadcasts = 0;
+	for (auto *op : block)
+	{
+		if (op->op == spv::OpGroupNonUniformBroadcastFirst)
+		{
+			check(op->argument(1) == impl.get_id_for_value(vertices < 0 && !broadcasts ? v : p));
+			broadcasts++;
+		}
+	}
+	check(broadcasts == expected_broadcasts);
+	check(builder.hasCapability(spv::CapabilityGroupNonUniformBallot) == (broadcasts != 0));
+	check(builder.hasCapability(spv::CapabilityGroupNonUniform) == expect_guard);
+	if (expect_guard)
+	{
+		spv::BuiltIn builtin;
+		check(block[1]->op == spv::OpLoad);
+		check(module.query_builtin_shader_input(block[1]->argument(0), &builtin) && builtin == spv::BuiltInNumSubgroups);
+		check(block[2]->op == spv::OpIEqual && block[2]->argument(0) == block[1]->id);
+		check(block[2]->argument(1) == builder.makeUintConstant(1));
+		auto *condition = block[block.size() - 2];
+		check(broadcasts ? condition->op == spv::OpLogicalAnd && condition->argument(0) == block[2]->id :
+		                   condition == block[2]);
+		check(block.back()->op == spv::PseudoOpReturnCond && block.back()->argument(0) == condition->id);
+	}
+	else
+		check(block.size() == 1);
 }
 
 static void test_uniform_read(bool uniform, bool constant_lane)
@@ -216,6 +275,15 @@ static void test_active_wave_read(bool derived, bool first, bool constant_lane)
 int main()
 {
 	begin_thread_allocator_context();
+	test_mesh_output_guard(3, 1, 0, false);
+	test_mesh_output_guard(0, 0, 0, true);
+	test_mesh_output_guard(0, -1, 0, true);
+	test_mesh_output_guard(-1, 0, 0, true);
+	test_mesh_output_guard(3, -1, 1, true);
+	test_mesh_output_guard(-1, 1, 1, true);
+	test_mesh_output_guard(-1, -1, 2, true);
+	test_mesh_output_guard(-1, -1, 0, false, true);
+	test_mesh_output_guard(3, -1, 0, true, false, false);
 	test_uniform_analysis_budget();
 	unsigned cases = 0;
 	for (unsigned width : { 16u, 32u, 64u })
