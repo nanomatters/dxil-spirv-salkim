@@ -32,6 +32,75 @@
 
 namespace dxil_spv
 {
+// Some drivers need a single-subgroup workgroup to exit after emitting an empty meshlet.
+static void emit_empty_meshlet_return(Converter::Impl &impl, spv::Id vertex_count, spv::Id primitive_count)
+{
+	auto &builder = impl.builder();
+	spv::Id dynamic_counts[2];
+	unsigned num_dynamic = 0;
+	bool known_empty = false;
+	for (spv::Id count : { vertex_count, primitive_count })
+	{
+		auto *inst = builder.getInstruction(count);
+		if (!inst || inst->getOpCode() != spv::OpConstant)
+			dynamic_counts[num_dynamic++] = count;
+		else if (inst->getImmediateOperand(0) == 0)
+		{
+			known_empty = true;
+			break;
+		}
+	}
+	if (!known_empty && !num_dynamic)
+		return;
+
+	spv::Id num_subgroups = impl.spirv_module.get_builtin_shader_input(spv::BuiltInNumSubgroups);
+	auto *load = impl.allocate(spv::OpLoad, builder.makeUintType(32));
+	load->add_id(num_subgroups);
+	impl.add(load);
+
+	auto *condition = impl.allocate(spv::OpIEqual, builder.makeBoolType());
+	condition->add_ids({ load->id, builder.makeUintConstant(1) });
+	impl.add(condition);
+
+	if (!known_empty)
+	{
+		builder.addCapability(spv::CapabilityGroupNonUniformBallot);
+		for (unsigned i = 0; i < num_dynamic; i++)
+		{
+			auto *broadcast = impl.allocate(spv::OpGroupNonUniformBroadcastFirst, builder.makeUintType(32));
+			broadcast->add_ids({ builder.makeUintConstant(spv::ScopeSubgroup), dynamic_counts[i] });
+			impl.add(broadcast);
+			dynamic_counts[i] = broadcast->id;
+		}
+
+		auto is_zero = [&](spv::Id count) {
+			auto *zero = impl.allocate(spv::OpIEqual, builder.makeBoolType());
+			zero->add_ids({ count, builder.makeUintConstant(0) });
+			impl.add(zero);
+			return zero->id;
+		};
+
+		spv::Id empty = is_zero(dynamic_counts[0]);
+		if (num_dynamic == 2)
+		{
+			spv::Id other_zero = is_zero(dynamic_counts[1]);
+			auto *either_zero = impl.allocate(spv::OpLogicalOr, builder.makeBoolType());
+			either_zero->add_ids({ empty, other_zero });
+			impl.add(either_zero);
+			empty = either_zero->id;
+		}
+
+		auto *early_return = impl.allocate(spv::OpLogicalAnd, builder.makeBoolType());
+		early_return->add_ids({ condition->id, empty });
+		impl.add(early_return);
+		condition = early_return;
+	}
+
+	auto *ret = impl.allocate(spv::PseudoOpReturnCond);
+	ret->add_id(condition->id);
+	impl.add(ret);
+}
+
 bool emit_set_mesh_output_counts_instruction(Converter::Impl &impl, const llvm::CallInst *instruction)
 {
 	Operation *op = impl.allocate(spv::OpSetMeshOutputsEXT);
@@ -105,61 +174,8 @@ bool emit_set_mesh_output_counts_instruction(Converter::Impl &impl, const llvm::
 
 	impl.add(op);
 
-	// Workaround shader compiler bugs by emitting a conditional return.
 	if (!impl.shader_analysis.has_side_effects)
-	{
-		auto &builder = impl.builder();
-
-		builder.addCapability(spv::CapabilityGroupNonUniformBallot);
-		spv::Id num_ids = impl.spirv_module.get_builtin_shader_input(spv::BuiltInNumSubgroups);
-		auto *load_op = impl.allocate(spv::OpLoad, builder.makeUintType(32));
-		load_op->add_id(num_ids);
-		impl.add(load_op);
-
-		auto *one_subgroup = impl.allocate(spv::OpIEqual, builder.makeBoolType());
-		one_subgroup->add_id(load_op->id);
-		one_subgroup->add_id(builder.makeUintConstant(1));
-		impl.add(one_subgroup);
-
-		auto *broadcast_vert = impl.allocate(spv::OpGroupNonUniformBroadcastFirst, builder.makeUintType(32));
-		broadcast_vert->add_id(builder.makeUintConstant(spv::ScopeSubgroup));
-		broadcast_vert->add_id(num_vertex_id);
-		impl.add(broadcast_vert);
-
-		auto *broadcast_prim = impl.allocate(spv::OpGroupNonUniformBroadcastFirst, builder.makeUintType(32));
-		broadcast_prim->add_id(builder.makeUintConstant(spv::ScopeSubgroup));
-		broadcast_prim->add_id(num_prim_id);
-		impl.add(broadcast_prim);
-
-		auto *vert_zero = impl.allocate(spv::OpIEqual, builder.makeBoolType());
-		vert_zero->add_id(broadcast_vert->id);
-		vert_zero->add_id(builder.makeUintConstant(0));
-		impl.add(vert_zero);
-
-		auto *prim_zero = impl.allocate(spv::OpIEqual, builder.makeBoolType());
-		prim_zero->add_id(broadcast_prim->id);
-		prim_zero->add_id(builder.makeUintConstant(0));
-		impl.add(prim_zero);
-
-		auto *degenerate_meshlet = impl.allocate(spv::OpLogicalOr, builder.makeBoolType());
-		degenerate_meshlet->add_id(vert_zero->id);
-		degenerate_meshlet->add_id(prim_zero->id);
-		impl.add(degenerate_meshlet);
-
-		auto *early_return = impl.allocate(spv::OpLogicalAnd, builder.makeBoolType());
-		early_return->add_id(one_subgroup->id);
-		early_return->add_id(degenerate_meshlet->id);
-		impl.add(early_return);
-
-		// This may also be useful in some cases if application does misc shader work after SetMeshOutputsEXT.
-		// Use a pseudo-op (arbitrarily chosen as OpLifetimeStop as the name is convenient) for conditional return
-		// since we have no easy way of introducing additional control flow
-		// in the LLVM -> SPIR-V emitter.
-		// This gets resolved during final SPIR-V lowering.
-		auto *cond_ret = impl.allocate(spv::PseudoOpReturnCond);
-		cond_ret->add_id(early_return->id);
-		impl.add(cond_ret);
-	}
+		emit_empty_meshlet_return(impl, num_vertex_id, num_prim_id);
 
 	emit_view_instancing_fixed_layer_viewport(impl, false, num_prim_id);
 
