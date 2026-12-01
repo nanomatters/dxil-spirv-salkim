@@ -182,6 +182,59 @@ static void test_uniform_analysis_budget()
 	check(value_is_statically_wave_uniform(impl, &constant));
 }
 
+static void test_uniform_select()
+{
+	llvm::LLVMContext context;
+	llvm::Module llvm_module(context);
+	LLVMBCParser parser;
+	SPIRVModule module;
+	Converter::Impl impl(parser, nullptr, module);
+	auto *type = llvm::Type::getInt32Ty(context);
+	llvm::ConstantInt opcode(type, unsigned(DXIL::Op::GroupId)), zero(type, 0), limit(type, 3);
+	llvm::FunctionType fn(context, type, { type, type });
+	llvm::Function group_fn(&fn, 1, llvm_module);
+	llvm_module.add_value_name(1, "dx.op.groupId.i32");
+	llvm::CallInst group(&fn, &group_fn, { &opcode, &zero });
+	llvm::Argument lane(type, 0, false);
+	llvm::ICmpInst compare(llvm::Instruction::ICMP_UGT, &group, &limit);
+	llvm::ICmpInst varying_lhs(llvm::Instruction::ICMP_UGT, &lane, &limit);
+	llvm::ICmpInst varying_rhs(llvm::Instruction::ICMP_UGT, &group, &lane);
+	check(value_is_statically_wave_uniform(impl, &compare));
+	check(!value_is_statically_wave_uniform(impl, &varying_lhs));
+	check(!value_is_statically_wave_uniform(impl, &varying_rhs));
+
+	llvm::SelectInst uniform(&group, &limit, &compare);
+	llvm::SelectInst varying_predicate(&group, &limit, &varying_lhs);
+	llvm::SelectInst varying_true(&lane, &limit, &compare);
+	llvm::SelectInst varying_false(&group, &lane, &compare);
+	llvm::UndefValue undef(llvm::Type::getInt1Ty(context));
+	llvm::SelectInst undefined_predicate(&group, &limit, &undef);
+	llvm::PHINode phi(undef.getType(), 0);
+	llvm::SelectInst merged_predicate(&group, &limit, &phi);
+	check(value_is_statically_wave_uniform(impl, &uniform));
+	check(!value_is_statically_wave_uniform(impl, &varying_predicate));
+	check(!value_is_statically_wave_uniform(impl, &varying_true));
+	check(!value_is_statically_wave_uniform(impl, &varying_false));
+	check(!value_is_statically_wave_uniform(impl, &undefined_predicate));
+	check(!value_is_statically_wave_uniform(impl, &merged_predicate));
+
+	auto *vec = llvm::VectorType::get(2, type);
+	llvm::UndefValue undef_word(type);
+	llvm::ConstantAggregate defined(vec, { &zero, &limit }), partly_undefined(vec, { &zero, &undef_word });
+	check(value_is_statically_wave_uniform(impl, &defined));
+	check(!value_is_statically_wave_uniform(impl, &partly_undefined));
+
+	llvm::GlobalVariable local(llvm::PointerType::get(type, 0), llvm::GlobalVariable::InternalLinkage, false);
+	llvm::ConstantExpr address(llvm::Instruction::PtrToInt, type, { &local });
+	llvm::ICmpInst address_compare(llvm::Instruction::ICMP_EQ, &address, &zero);
+	check(!value_is_statically_wave_uniform(impl, &address_compare));
+
+	llvm::Value *nested = &group;
+	for (unsigned i = 0; i < 32; i++)
+		nested = context.construct<llvm::SelectInst>(nested, nested, &compare);
+	check(!value_is_statically_wave_uniform(impl, nested));
+}
+
 static void test_nested_read(unsigned value_kind, bool inner_first, bool outer_first, bool constant_lane)
 {
 	llvm::LLVMContext context;
@@ -285,6 +338,7 @@ int main()
 	test_mesh_output_guard(-1, -1, 0, false, true);
 	test_mesh_output_guard(3, -1, 0, true, false, false);
 	test_uniform_analysis_budget();
+	test_uniform_select();
 	unsigned cases = 0;
 	for (unsigned width : { 16u, 32u, 64u })
 	for (unsigned lanes : { 1u, 2u, 4u, 8u })

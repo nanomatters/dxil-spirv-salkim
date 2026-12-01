@@ -1,0 +1,12 @@
+RWStructuredBuffer<uint4> output : register(u0);
+
+[numthreads(64, 1, 1)]
+void main(uint3 group : SV_GroupID, uint3 thread : SV_DispatchThreadID)
+{
+	bool choose = group.x > 3u;
+	uint uniform_choice = choose ? 11u : 29u;
+	uint varying_choice = (thread.x & 1u) != 0u ? 11u : 29u;
+	output[thread.x] = uint4(WaveReadLaneFirst(uniform_choice), WaveReadLaneFirst(varying_choice),
+	                         WaveReadLaneFirst(choose ? thread.x : 7u),
+	                         WaveReadLaneFirst(choose ? 7u : thread.x));
+}
