@@ -1,0 +1,94 @@
+#version 460
+#extension GL_KHR_shader_subgroup_ballot : require
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, r32ui) uniform writeonly uimageBuffer _8;
+
+void main()
+{
+    bool _21 = gl_WorkGroupID.x > 3u;
+    uint _30 = subgroupBroadcastFirst(((gl_GlobalInvocationID.x & 1u) != 0u) ? 11u : 29u);
+    uint _33 = subgroupBroadcastFirst(_21 ? gl_GlobalInvocationID.x : 7u);
+    uint _36 = gl_GlobalInvocationID.x * 4u;
+    imageStore(_8, int(_36), uvec4(_21 ? 11u : 29u));
+    imageStore(_8, int(_36 + 1u), uvec4(_30));
+    imageStore(_8, int(_36 + 2u), uvec4(_33));
+    imageStore(_8, int(_36 + 3u), uvec4(subgroupBroadcastFirst(_21 ? 7u : gl_GlobalInvocationID.x)));
+}
+
+
+#if 0
+// SPIR-V disassembly
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 48
+; Schema: 0
+OpCapability Shader
+OpCapability ImageBuffer
+OpCapability GroupNonUniformBallot
+OpCapability VulkanMemoryModel
+OpMemoryModel Logical Vulkan
+OpEntryPoint GLCompute %3 "main" %8 %12 %17
+OpExecutionMode %3 LocalSize 64 1 1
+OpName %3 "main"
+OpDecorate %8 DescriptorSet 0
+OpDecorate %8 Binding 0
+OpDecorate %8 NonReadable
+OpDecorate %12 BuiltIn WorkgroupId
+OpDecorate %17 BuiltIn GlobalInvocationId
+%1 = OpTypeVoid
+%2 = OpTypeFunction %1
+%5 = OpTypeInt 32 0
+%6 = OpTypeImage %5 Buffer 0 0 0 2 R32ui
+%7 = OpTypePointer UniformConstant %6
+%8 = OpVariable %7 UniformConstant
+%10 = OpTypeVector %5 3
+%11 = OpTypePointer Input %10
+%12 = OpVariable %11 Input
+%13 = OpTypePointer Input %5
+%15 = OpConstant %5 0
+%17 = OpVariable %11 Input
+%20 = OpTypeBool
+%22 = OpConstant %5 3
+%24 = OpConstant %5 11
+%25 = OpConstant %5 29
+%27 = OpConstant %5 1
+%32 = OpConstant %5 7
+%37 = OpConstant %5 4
+%38 = OpTypeVector %5 4
+%44 = OpConstant %5 2
+%3 = OpFunction %1 None %2
+%4 = OpLabel
+OpBranch %47
+%47 = OpLabel
+%9 = OpLoad %6 %8
+%14 = OpAccessChain %13 %12 %15
+%16 = OpLoad %5 %14
+%18 = OpAccessChain %13 %17 %15
+%19 = OpLoad %5 %18
+%21 = OpUGreaterThan %20 %16 %22
+%23 = OpSelect %5 %21 %24 %25
+%26 = OpBitwiseAnd %5 %19 %27
+%28 = OpINotEqual %20 %26 %15
+%29 = OpSelect %5 %28 %24 %25
+%30 = OpGroupNonUniformBroadcastFirst %5 %22 %29
+%31 = OpSelect %5 %21 %19 %32
+%33 = OpGroupNonUniformBroadcastFirst %5 %22 %31
+%34 = OpSelect %5 %21 %32 %19
+%35 = OpGroupNonUniformBroadcastFirst %5 %22 %34
+%36 = OpIMul %5 %19 %37
+%39 = OpCompositeConstruct %38 %23 %23 %23 %23
+OpImageWrite %9 %36 %39 NonPrivateTexel
+%40 = OpCompositeConstruct %38 %30 %30 %30 %30
+%41 = OpIAdd %5 %36 %27
+OpImageWrite %9 %41 %40 NonPrivateTexel
+%42 = OpCompositeConstruct %38 %33 %33 %33 %33
+%43 = OpIAdd %5 %36 %44
+OpImageWrite %9 %43 %42 NonPrivateTexel
+%45 = OpCompositeConstruct %38 %35 %35 %35 %35
+%46 = OpIAdd %5 %36 %22
+OpImageWrite %9 %46 %45 NonPrivateTexel
+OpReturn
+OpFunctionEnd
+#endif

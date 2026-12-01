@@ -278,20 +278,22 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 	auto *orig_value = value;
 	visited.insert(value);
 
-	if (const auto *unary = llvm::dyn_cast<llvm::UnaryOperator>(value))
+	const auto is_uniform = [&](const llvm::Value *operand)
 	{
-		bool ret = value_is_statically_wave_uniform_recursive(impl, unary->getOperand(0), budget, memoized_uniform, visited);
-		if (ret)
-			memoized_uniform.insert(value);
-		return ret;
-	}
-	else if (const auto *binary = llvm::dyn_cast<llvm::BinaryOperator>(value))
+		return value_is_statically_wave_uniform_recursive(impl, operand, budget, memoized_uniform, visited);
+	};
+
+	if (const auto *inst = llvm::dyn_cast<llvm::Instruction>(value))
 	{
-		bool ret = value_is_statically_wave_uniform_recursive(impl, binary->getOperand(0), budget, memoized_uniform, visited) &&
-		           value_is_statically_wave_uniform_recursive(impl, binary->getOperand(1), budget, memoized_uniform, visited);
-		if (ret)
+		if (llvm::isa<llvm::UnaryOperator>(inst) || llvm::isa<llvm::BinaryOperator>(inst) ||
+		    llvm::isa<llvm::ICmpInst>(inst) || llvm::isa<llvm::SelectInst>(inst))
+		{
+			for (unsigned i = 0; i < inst->getNumOperands(); i++)
+				if (!is_uniform(inst->getOperand(i)))
+					return false;
 			memoized_uniform.insert(value);
-		return ret;
+			return true;
+		}
 	}
 
 	if (value_is_dx_op_instrinsic(value, DXIL::Op::AnnotateNodeHandle))
@@ -299,7 +301,10 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 		auto *node = llvm::cast<llvm::CallInst>(value)->getOperand(1);
 		// This is a static index.
 		if (!value_is_dx_op_instrinsic(node, DXIL::Op::IndexNodeHandle))
+		{
+			memoized_uniform.insert(value);
 			return true;
+		}
 
 		// If the array index is wave uniform, the handle is wave uniform.
 		value = llvm::cast<llvm::CallInst>(node)->getOperand(2);
@@ -320,7 +325,19 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 		}
 	};
 
-	if (llvm::isa<llvm::Constant>(value))
+	// Undef may differ between lanes. Constant expressions can also contain
+	// addresses of per-invocation variables.
+	if (const auto *aggregate = llvm::dyn_cast<llvm::ConstantAggregate>(value))
+	{
+		for (unsigned i = 0; i < aggregate->getNumOperands(); i++)
+			if (!is_uniform(aggregate->getOperand(i)))
+				return false;
+		accept_visit(value);
+		return true;
+	}
+	if (llvm::isa<llvm::ConstantInt>(value) || llvm::isa<llvm::ConstantFP>(value) ||
+	    llvm::isa<llvm::ConstantAggregateZero>(value) || llvm::isa<llvm::ConstantPointerNull>(value) ||
+	    llvm::isa<llvm::ConstantDataVector>(value) || llvm::isa<llvm::ConstantDataArray>(value))
 	{
 		accept_visit(value);
 		return true;
@@ -340,7 +357,7 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 		// A lane read preserves context-free uniformity of its input. Do not
 		// assume the read itself remains uniform across divergent loop exits.
 		auto *call_op = llvm::cast<llvm::CallInst>(value);
-		bool ret = value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(1), budget, memoized_uniform, visited);
+		bool ret = is_uniform(call_op->getOperand(1));
 		if (ret)
 			accept_visit(value);
 		return ret;
@@ -351,7 +368,7 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 	    value_is_dx_op_instrinsic(value, DXIL::Op::CBufferLoad))
 	{
 		auto *call_op = llvm::cast<llvm::CallInst>(value);
-		bool ret = value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(2), budget, memoized_uniform, visited) &&
+		bool ret = is_uniform(call_op->getOperand(2)) &&
 		           resource_handle_is_uniform_readonly_descriptor(impl, call_op->getOperand(1));
 		if (ret)
 			accept_visit(value);
@@ -362,9 +379,10 @@ static bool value_is_statically_wave_uniform_recursive(Converter::Impl &impl, co
 	{
 		auto *call_op = llvm::cast<llvm::CallInst>(value);
 
-		// For byte-address-buffers, arg 3 will be undef and treated as wave uniform (it's a constant).
-		bool ret = value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(2), budget, memoized_uniform, visited) &&
-		           value_is_statically_wave_uniform_recursive(impl, call_op->getOperand(3), budget, memoized_uniform, visited) &&
+		// Byte-address buffers leave the unused element offset undefined.
+		auto *offset = call_op->getOperand(3);
+		bool ret = is_uniform(call_op->getOperand(2)) &&
+		           (llvm::isa<llvm::UndefValue>(offset) || is_uniform(offset)) &&
 		           resource_handle_is_uniform_readonly_descriptor(impl, call_op->getOperand(1));
 		if (ret)
 			accept_visit(value);
