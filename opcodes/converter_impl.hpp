@@ -889,6 +889,8 @@ struct Converter::Impl
 			bool enabled = false;
 			unsigned register_index = 0;
 			unsigned register_space = 0;
+			bool warp_only = false;
+			bool supports_votes = true;
 		} nvapi;
 
 		bool extended_non_semantic_info = false;

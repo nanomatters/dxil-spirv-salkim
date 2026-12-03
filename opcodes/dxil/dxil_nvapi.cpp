@@ -2591,6 +2591,20 @@ bool NVAPIState::write_arguments_from_store(Converter::Impl &impl, const llvm::C
 		return false;
 	}
 
+	if (impl.options.nvapi.warp_only && offset == NVAPI_ARGUMENT_OPCODE && (mask & 1))
+	{
+		unsigned opcode;
+		if (!get_constant_operand(instruction, 4, &opcode))
+			return false;
+		if (opcode != NV_EXTN_OP_GET_LANE_ID && (!impl.options.nvapi.supports_votes ||
+		    opcode < NV_EXTN_OP_VOTE_ALL || opcode > NV_EXTN_OP_VOTE_BALLOT))
+		{
+			if (!analysis)
+				LOGE("NVAPI opcode %u is unavailable on the warp extension slot.\n", opcode);
+			return false;
+		}
+	}
+
 	for (unsigned i = 0; i < 4; i++)
 	{
 		if (mask & (1u << i))

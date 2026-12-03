@@ -10246,11 +10246,14 @@ void Converter::Impl::set_option(const OptionBase &cap)
 	}
 
 	case Option::NvAPI:
+	case Option::NvAPIWarp:
 	{
 		auto &nv = static_cast<const OptionNvAPI &>(cap);
 		options.nvapi.enabled = nv.enabled;
 		options.nvapi.register_index = nv.register_index;
 		options.nvapi.register_space = nv.register_space;
+		options.nvapi.warp_only = cap.type == Option::NvAPIWarp;
+		options.nvapi.supports_votes = nv.supports_votes;
 		break;
 	}
 
