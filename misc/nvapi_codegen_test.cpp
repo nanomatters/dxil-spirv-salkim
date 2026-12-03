@@ -462,6 +462,38 @@ static void test_nonmagic_buffer_store(bool raw)
 	check(!impl.nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE]);
 }
 
+static void test_warp_slot_store(bool raw, bool votes)
+{
+	for (unsigned op : { 0u, 1u, 5u, 6u, 7u, 8u, 19u, 71u, 120u })
+	{
+		llvm::LLVMContext context;
+		LLVMBCParser parser;
+		SPIRVModule module;
+		module.emit_entry_point(spv::ExecutionModelGLCompute, "main", false, spv::MemoryModelGLSL450);
+		Converter::Impl impl(parser, nullptr, module);
+		Vector<Operation *> block;
+		impl.current_block = &block;
+		impl.execution_model = spv::ExecutionModelGLCompute;
+		impl.options.nvapi.warp_only = true;
+		impl.options.nvapi.supports_votes = votes;
+		impl.options.subgroup_size.implementation_minimum = 32;
+		impl.options.subgroup_size.implementation_maximum = 32;
+
+		auto *type = llvm::Type::getInt32Ty(context);
+		llvm::ConstantInt opcode(type, op), predicate(type, 1);
+		llvm::Argument handle(type, 0, false), counter(type, 1, false);
+		impl.nvapi.magic_ptr_id = module.allocate_id();
+		impl.rewrite_value(&handle, impl.nvapi.magic_ptr_id);
+		impl.nvapi.doorbell = &counter;
+		impl.nvapi.fake_doorbell_inputs[NVAPI_ARGUMENT_SRC0U] = &predicate;
+		// A dynamic opcode cannot be proven to be a warp operation.
+		llvm::Value *value = op ? static_cast<llvm::Value *>(&opcode) : &counter;
+		bool supported = op == 8 || (votes && op >= 5 && op <= 7);
+		check(emit_test_buffer_store(impl, context, raw, &handle, &counter, value) == supported);
+		check(block.empty() == !supported);
+	}
+}
+
 static void test_lss_store_failure(bool raw, unsigned failure)
 {
 	llvm::LLVMContext context;
@@ -507,6 +539,8 @@ int main()
 		test_nvapi_store_failure(raw, false);
 		test_nvapi_store_failure(raw, true);
 		test_nonmagic_buffer_store(raw);
+		test_warp_slot_store(raw, false);
+		test_warp_slot_store(raw, true);
 	}
 	for (bool lss : { false, true })
 	{

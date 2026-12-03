@@ -34,7 +34,7 @@ extern "C" {
 #endif
 
 #define DXIL_SPV_API_VERSION_MAJOR 2
-#define DXIL_SPV_API_VERSION_MINOR 82
+#define DXIL_SPV_API_VERSION_MINOR 83
 #define DXIL_SPV_API_VERSION_PATCH 0
 
 #define DXIL_SPV_DESCRIPTOR_QA_INTERFACE_VERSION 2
@@ -513,6 +513,7 @@ typedef enum dxil_spv_option
 	DXIL_SPV_OPTION_RAY_TRACING_LINEAR_SWEPT_SPHERES = 59,
 	DXIL_SPV_OPTION_OPACITY_MICROMAP_SUPPORT = 60,
 	DXIL_SPV_OPTION_RAY_TRACING_CLUSTERS = 61,
+	DXIL_SPV_OPTION_NVAPI_WARP = 62,
 	DXIL_SPV_OPTION_INT_MAX = 0x7fffffff
 } dxil_spv_option;
 
@@ -876,6 +877,15 @@ typedef struct dxil_spv_option_nvapi
 	unsigned register_index;
 	unsigned register_space;
 } dxil_spv_option_nvapi;
+
+/* Register a slot for lane ID and, when supported, the three warp votes. */
+typedef struct dxil_spv_option_nvapi_warp
+{
+	dxil_spv_option_base base;
+	unsigned register_index;
+	unsigned register_space;
+	dxil_spv_bool supports_votes;
+} dxil_spv_option_nvapi_warp;
 
 typedef struct dxil_spv_option_extended_non_semantic
 {

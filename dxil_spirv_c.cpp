@@ -1490,6 +1490,18 @@ dxil_spv_result dxil_spv_converter_add_option(dxil_spv_converter converter, cons
 		break;
 	}
 
+	case DXIL_SPV_OPTION_NVAPI_WARP:
+	{
+		OptionNvAPI helper(true);
+		auto *warp = reinterpret_cast<const dxil_spv_option_nvapi_warp *>(option);
+		helper.enabled = true;
+		helper.register_index = warp->register_index;
+		helper.register_space = warp->register_space;
+		helper.supports_votes = warp->supports_votes == DXIL_SPV_TRUE;
+		converter->options.emplace_back(duplicate(helper));
+		break;
+	}
+
 	case DXIL_SPV_OPTION_EXTENDED_NON_SEMANTIC:
 	{
 		OptionExtendedNonSemantic helper;
