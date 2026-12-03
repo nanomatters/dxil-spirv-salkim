@@ -889,8 +889,8 @@ struct Converter::Impl
 			bool enabled = false;
 			unsigned register_index = 0;
 			unsigned register_space = 0;
-			bool warp_only = false;
-			bool supports_votes = true;
+			bool restricted = false;
+			std::array<uint32_t, 4> opcode_mask = {};
 		} nvapi;
 
 		bool extended_non_semantic_info = false;

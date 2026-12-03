@@ -1734,6 +1734,14 @@ static bool emit_nvapi_extn_op_rt_commit_builtin_primitive(Converter::Impl &impl
 	return true;
 }
 
+uint32_t nvapi_warp_opcode_mask(bool votes)
+{
+	uint32_t mask = 1u << NV_EXTN_OP_GET_LANE_ID;
+	if (votes)
+		mask |= (1u << NV_EXTN_OP_VOTE_ALL) | (1u << NV_EXTN_OP_VOTE_ANY) | (1u << NV_EXTN_OP_VOTE_BALLOT);
+	return mask;
+}
+
 bool NVAPIState::can_commit_opcode()
 {
 	if (!fake_doorbell_inputs[NVAPI_ARGUMENT_OPCODE])
@@ -2591,16 +2599,16 @@ bool NVAPIState::write_arguments_from_store(Converter::Impl &impl, const llvm::C
 		return false;
 	}
 
-	if (impl.options.nvapi.warp_only && offset == NVAPI_ARGUMENT_OPCODE && (mask & 1))
+	if (impl.options.nvapi.restricted && offset == NVAPI_ARGUMENT_OPCODE && (mask & 1))
 	{
 		unsigned opcode;
 		if (!get_constant_operand(instruction, 4, &opcode))
 			return false;
-		if (opcode != NV_EXTN_OP_GET_LANE_ID && (!impl.options.nvapi.supports_votes ||
-		    opcode < NV_EXTN_OP_VOTE_ALL || opcode > NV_EXTN_OP_VOTE_BALLOT))
+		const auto &allowed = impl.options.nvapi.opcode_mask;
+		if (opcode / 32 >= allowed.size() || !(allowed[opcode / 32] & (1u << (opcode % 32))))
 		{
 			if (!analysis)
-				LOGE("NVAPI opcode %u is unavailable on the warp extension slot.\n", opcode);
+				LOGE("NVAPI opcode %u is unavailable on this shader extension slot.\n", opcode);
 			return false;
 		}
 	}

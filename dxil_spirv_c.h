@@ -34,7 +34,7 @@ extern "C" {
 #endif
 
 #define DXIL_SPV_API_VERSION_MAJOR 2
-#define DXIL_SPV_API_VERSION_MINOR 83
+#define DXIL_SPV_API_VERSION_MINOR 84
 #define DXIL_SPV_API_VERSION_PATCH 0
 
 #define DXIL_SPV_DESCRIPTOR_QA_INTERFACE_VERSION 2
@@ -514,6 +514,7 @@ typedef enum dxil_spv_option
 	DXIL_SPV_OPTION_OPACITY_MICROMAP_SUPPORT = 60,
 	DXIL_SPV_OPTION_RAY_TRACING_CLUSTERS = 61,
 	DXIL_SPV_OPTION_NVAPI_WARP = 62,
+	DXIL_SPV_OPTION_NVAPI_OPCODE_MASK = 63,
 	DXIL_SPV_OPTION_INT_MAX = 0x7fffffff
 } dxil_spv_option;
 
@@ -886,6 +887,15 @@ typedef struct dxil_spv_option_nvapi_warp
 	unsigned register_space;
 	dxil_spv_bool supports_votes;
 } dxil_spv_option_nvapi_warp;
+
+/* Register an NVAPI slot for the opcodes selected by opcode_mask[opcode / 32]. */
+typedef struct dxil_spv_option_nvapi_opcode_mask
+{
+	dxil_spv_option_base base;
+	unsigned register_index;
+	unsigned register_space;
+	unsigned opcode_mask[4];
+} dxil_spv_option_nvapi_opcode_mask;
 
 typedef struct dxil_spv_option_extended_non_semantic
 {
