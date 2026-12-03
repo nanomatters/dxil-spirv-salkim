@@ -32,6 +32,8 @@
 #include "logging.hpp"
 #include "spirv_module.hpp"
 #include "opcodes/converter_impl.hpp"
+#include <algorithm>
+#include <iterator>
 #include <string.h>
 #include <new>
 
@@ -1498,6 +1500,18 @@ dxil_spv_result dxil_spv_converter_add_option(dxil_spv_converter converter, cons
 		helper.register_index = warp->register_index;
 		helper.register_space = warp->register_space;
 		helper.supports_votes = warp->supports_votes == DXIL_SPV_TRUE;
+		converter->options.emplace_back(duplicate(helper));
+		break;
+	}
+
+	case DXIL_SPV_OPTION_NVAPI_OPCODE_MASK:
+	{
+		auto *slot = reinterpret_cast<const dxil_spv_option_nvapi_opcode_mask *>(option);
+		OptionNvAPI helper(Option::NvAPIOpcodeMask);
+		helper.enabled = true;
+		helper.register_index = slot->register_index;
+		helper.register_space = slot->register_space;
+		std::copy(std::begin(slot->opcode_mask), std::end(slot->opcode_mask), helper.opcode_mask.begin());
 		converter->options.emplace_back(duplicate(helper));
 		break;
 	}

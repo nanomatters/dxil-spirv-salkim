@@ -464,7 +464,7 @@ static void test_nonmagic_buffer_store(bool raw)
 
 static void test_warp_slot_store(bool raw, bool votes)
 {
-	for (unsigned op : { 0u, 1u, 5u, 6u, 7u, 8u, 19u, 71u, 120u })
+	for (unsigned op : { 0u, 1u, 5u, 6u, 7u, 8u, 19u, 71u, 93u, 94u, 95u, 96u, 120u, 128u, UINT32_MAX })
 	{
 		llvm::LLVMContext context;
 		LLVMBCParser parser;
@@ -474,8 +474,10 @@ static void test_warp_slot_store(bool raw, bool votes)
 		Vector<Operation *> block;
 		impl.current_block = &block;
 		impl.execution_model = spv::ExecutionModelGLCompute;
-		impl.options.nvapi.warp_only = true;
-		impl.options.nvapi.supports_votes = votes;
+		OptionNvAPI warp(Option::NvAPIWarp);
+		warp.enabled = true;
+		warp.supports_votes = votes;
+		impl.set_option(warp);
 		impl.options.subgroup_size.implementation_minimum = 32;
 		impl.options.subgroup_size.implementation_maximum = 32;
 

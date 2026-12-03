@@ -29,6 +29,7 @@
 #include "llvm_bitcode_parser.hpp"
 #include "node_pool.hpp"
 #include "spirv_module.hpp"
+#include <array>
 #include <memory>
 
 namespace spv
@@ -295,6 +296,7 @@ enum class Option : uint32_t
 	OpacityMicromapSupport = 60,
 	RayTracingClusters = 61,
 	NvAPIWarp = 62,
+	NvAPIOpcodeMask = 63,
 	Count
 };
 
@@ -873,7 +875,12 @@ struct OptionFloat8Support : OptionBase
 struct OptionNvAPI : OptionBase
 {
 	explicit OptionNvAPI(bool warp_only = false)
-		: OptionBase(warp_only ? Option::NvAPIWarp : Option::NvAPI)
+	    : OptionNvAPI(warp_only ? Option::NvAPIWarp : Option::NvAPI)
+	{
+	}
+
+	explicit OptionNvAPI(Option type)
+	    : OptionBase(type)
 	{
 	}
 
@@ -881,6 +888,7 @@ struct OptionNvAPI : OptionBase
 	unsigned register_index = 0;
 	unsigned register_space = 0;
 	bool supports_votes = true;
+	std::array<uint32_t, 4> opcode_mask = {};
 };
 
 struct OptionExtendedNonSemantic : OptionBase

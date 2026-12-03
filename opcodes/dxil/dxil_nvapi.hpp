@@ -37,6 +37,8 @@ enum
 // Don't conflict with sentinel index for SM 6.6 heap.
 static constexpr uint32_t NVAPI_MAGIC_RESOURCE_SENTINEL = UINT32_MAX - 1;
 
+uint32_t nvapi_warp_opcode_mask(bool votes);
+
 struct NVAPIState
 {
 	spv::Id magic_ptr_id = 0;
